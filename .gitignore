@@ -1,0 +1,9 @@
+data/raw/
+data/store/
+__pycache__/
+*.pyc
+.venv/
+.env
+.ruff_cache/
+evals/last_run_*.json
+.DS_Store

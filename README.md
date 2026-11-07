@@ -1,0 +1,85 @@
+# Atlas – site-selection agent for Mexico City
+
+Ask it where a brand should open, what drives a brand's locations, where the untapped pockets are,
+or what happens to your stores if a competitor opens on a given corner. It works for **any area of CDMX**
+(postal code, colonia, alcaldía, landmark or `lat,lon,radius`) and **any brand it can find in DENUE**
+(22 today: Starbucks, Cielito Querido, Oxxo, 7-Eleven, Farmacias del Ahorro, Domino's, Smart Fit…).
+
+```bash
+git clone https://github.com/mina337/analytical-chat && cd analytical-chat
+pip install -r requirements.txt
+streamlit run app.py                    # map + chat UI  (works offline; add a key for LLM reasoning)
+export ANTHROPIC_API_KEY=...            # optional – or OPENAI_API_KEY (+ OPENAI_BASE_URL) for any compatible model
+python -m evals.run_evals               # 12 golden questions + invariants (12/12 pass)
+```
+Data is not in git. Put the INEGI/OSM raw files in `data/raw/` (see `docs/HANDOFF.md`), then build the store and the 22 brand models:
+`python -m siteagent.build --raw data/raw --out data/store && python -m siteagent.pretrain` (~10 min).
+
+## How it compares to the TomTom site-selection agent (our reference)
+
+| | TomTom agent toolkit | Atlas |
+|---|---|---|
+| Factor weights | hand-set defaults (reach 30 / spend 30 / competition 25 / access 15) | hand-set **plus a learned Brand DNA** from every store the brand already runs in CDMX |
+| Is the model any good? | not measured | leave-one-alcaldía-out spatial CV per brand (Starbucks AUC 0.91, Cielito Querido 0.93) |
+| Competition | count of rivals | **Huff gravity model** over every rival → demand captured, demand **cannibalised** from own stores, net |
+| Uncertain weights | single ranking | **Monte-Carlo robustness**: P(site stays in top-k) over 400 weight draws; fragile picks flagged |
+| What-if | – | simulate a competitor (or yourself) opening anywhere → % demand change per affected store |
+| Population / income / footfall | listed as "not measured" | Censo 2020 by block (9.14M residents), DENUE employee bands (daytime workers), schooling/cars/internet as affluence proxy |
+| Explanations | factor scores | points per factor + local model drivers + evidence + A/B/C data-confidence grade |
+| Evals | – | golden questions with independent ground truth, Huff invariants, SQL-safety test |
+
+## Architecture
+```
+data/raw (INEGI DENUE, Censo 2020, OSM)  ──build.py──▶  data/store  (parquet, H3 res-10 micro-cells)
+                                                            │
+engine.py   catchments · Brand DNA (sklearn) · Huff · robustness · what-if · lookalikes · area LQ
+tools.py    11 tools with JSON schemas, map layers, charts, tables (tools never crash the agent)
+agent.py    Anthropic / OpenAI-compatible tool loop  +  offline planner (no key needed)
+app.py      Streamlit + pydeck (map left, chat right, weight sliders, gate, HTML site report)
+RULES.md    agent rules + metric definitions (nao style)      evals/  golden questions
+```
+
+### Tools
+`area_profile` · `rank_sites` · `find_whitespace` · `brand_dna` · `profile_site` · `compare_sites` ·
+`simulate_opening` · `lookalikes` · `run_sql` (read-only DuckDB) · `make_chart` · `list_brands`
+
+### Brand DNA – spatial cross-validation (leave one alcaldía out)
+| Brand | Stores | Spatial-CV AUC | Stores in top-10% cells |
+|---|---|---|---|
+| Oxxo | 1495 | 0.780 | 27% |
+| Farmacias Similares | 398 | 0.715 | 24% |
+| 7-Eleven | 347 | 0.893 | 60% |
+| Starbucks | 258 | 0.911 | 66% |
+| Circle K | 201 | 0.885 | 56% |
+| Farmacias del Ahorro | 133 | 0.779 | 39% |
+| Domino's | 129 | 0.793 | 34% |
+| Chedraui | 116 | 0.689 | 26% |
+| Sanborns | 101 | 0.897 | 67% |
+| Farmacia Guadalajara | 97 | 0.651 | 26% |
+| Krispy Kreme | 87 | 0.931 | 80% |
+| KFC | 86 | 0.818 | 50% |
+| Smart Fit | 84 | 0.848 | 47% |
+| Vips | 74 | 0.863 | 61% |
+| Little Caesars | 72 | 0.768 | 35% |
+| Burger King | 66 | 0.856 | 52% |
+| Cielito Querido | 63 | 0.934 | 90% |
+| Subway | 50 | 0.881 | 51% |
+| Bodega Aurrera | 36 | 0.675 | 22% |
+| Walmart | 24 | 0.833 | 55% |
+
+AUC of 0.85 or higher means the brand's footprint follows a clear pattern, so the DNA fit is a strong signal.
+Ubiquitous formats (Oxxo, Similares, Chedraui) score lower: they are everywhere, and that is itself a finding.
+For those brands, put more weight on Huff net capture and less on DNA fit.
+
+## Honest limits
+- No rent, measured footfall, card spend or sales. Schooling, car and internet are proxies for income;
+  employee bands are a proxy for daytime population.
+- Census blocks with no businesses are placed at their AGEB centroid (graded in the data-confidence score).
+- Transit is taken from DENUE metro / light-rail / BRT records (operator sites), so it is approximate.
+- OSM points of interest and streets exist only for 06000 today. The rest of the city runs on DENUE + Censo.
+
+## Next steps
+1. Add a walking-isochrone catchment (TomTom / NextBillion) to replace the 400 m circle.
+2. Bring in Mapillary storefront checks (`inspect_outlet`) and the satellite `scan_zone` for informal retail.
+3. Calibrate Huff λ and attractiveness with any client sales data, and add rent from listings.
+4. Move to a React + MapLibre UI (v2).
