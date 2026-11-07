@@ -1,124 +1,192 @@
-"""Golden-question evals (nao-style). Two kinds of check:
-  * routing  – the agent called the right tool(s)
-  * truth    – numbers in the tool output match an independent ground-truth query / invariant
-Run:  python -m evals.run_evals                 (offline planner, deterministic)
-      python -m evals.run_evals --provider anthropic   (LLM; also checks the answer cites the right numbers)
+"""Golden-question evals. Two kinds of check: routing (the agent called the right tools) and truth (numbers in
+the tool output match an independent ground-truth query or invariant).
+
+    python -m evals.run_evals                       offline planner, deterministic
+    python -m evals.run_evals --provider anthropic  LLM; also checks the answer cites the right numbers
 """
+
 from __future__ import annotations
-import argparse, json, re, sys, time
+
+import argparse
+import json
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
 import numpy as np
+
 from siteagent.agent import Agent
+from siteagent.geo import meters
 from siteagent.tools import Toolbox
-from siteagent.engine import meters
 
-def sql1(tb, q): return tb.db.execute(q).fetchone()[0]
+CheckResult = tuple[bool, str]
+RESULTS_DIR = Path(__file__).parent
 
-def results(events, tool):
-    return [e["result"].data for e in events if e["type"] == "tool_result" and e["name"] == tool]
 
-def first(events, tool):
-    r = results(events, tool); return r[0] if r else None
+@dataclass
+class Case:
+    question: str
+    expected_tools: list[str]
+    check: Callable[..., CheckResult]
+    needs_agent: bool = field(default=True)
 
-# Each case: question, expected tools, check(tb, events, answer) -> (ok, detail)
-def c_count_oxxo(tb, ev, ans):
-    truth = sql1(tb, "select count(*) from businesses where brand='Oxxo' and alcaldia='Cuauhtémoc'")
-    got = first(ev, "run_sql"); n = got["result"][0]["stores"] if got and got.get("result") else None
-    return n == truth and str(truth) in ans.replace(",", ""), f"truth={truth} tool={n}"
 
-def c_rank_starbucks(tb, ev, ans):
-    d = first(ev, "rank_sites"); P = d["picks"]
-    sb = tb.e.biz[tb.e.biz.brand == "Starbucks"]
-    gate_ok = all(meters(p["lat"], p["lon"], sb.lat, sb.lon).min() >= 300 for p in P)
-    spaced = all(meters(a["lat"], a["lon"], b["lat"], b["lon"]) >= 250 for i, a in enumerate(P) for b in P[i + 1:])
-    in_area = all(p["lat"] > 19.42 and p["lat"] < 19.445 for p in P)
-    sorted_ok = all(P[i]["score"] >= P[i + 1]["score"] for i in range(len(P) - 1))
-    return len(P) == 5 and gate_ok and spaced and in_area and sorted_ok, f"n={len(P)} gate={gate_ok} spaced={spaced} in_area={in_area} sorted={sorted_ok}"
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--provider", default="offline")
+    provider = parser.parse_args().provider
+    toolbox = Toolbox()
+    agent = Agent(toolbox, provider=provider)
+    rows = [run_case(case, toolbox, agent) for case in CASES]
+    passed = sum(row["passed"] for row in rows)
+    print(f"\n{passed}/{len(CASES)} passed ({provider})")
+    (RESULTS_DIR / f"last_run_{provider}.json").write_text(json.dumps(rows, indent=1, default=str))
+    sys.exit(0 if passed == len(CASES) else 1)
 
-def c_dna(tb, ev, ans):
-    d = first(ev, "brand_dna")
-    return d["spatial_cv_auc"] >= 0.8 and d["stores"] == sql1(tb, "select count(*) from businesses where brand='Cielito Querido'"), f"auc={d['spatial_cv_auc']}"
 
-def c_whitespace(tb, ev, ans):
-    d = first(ev, "find_whitespace"); own = tb.e.biz[tb.e.biz.brand == "Starbucks"]
-    ok = all(meters(s["lat"], s["lon"], own.lat, own.lon).min() >= 800 for s in d["sites"]) and all(s["alcaldia"] == "Benito Juárez" for s in d["sites"])
-    return ok and len(d["sites"]) >= 5, f"sites={len(d['sites'])}"
+def run_case(case: Case, toolbox: Toolbox, agent: Agent) -> dict:
+    started = time.time()
+    events = list(agent.run(case.question)) if case.needs_agent else []
+    answer = next((event["text"] for event in events if event["type"] == "answer"), "")
+    called = [event["name"] for event in events if event["type"] == "tool_call"]
+    routed = all(tool in called for tool in case.expected_tools)
+    try:
+        ok, detail = case.check(toolbox, events, answer)
+    except Exception as error:
+        ok, detail = False, f"{type(error).__name__}: {error}"
+    passed = ok and routed
+    seconds = round(time.time() - started, 1)
+    print(f"{'PASS' if passed else 'FAIL'}  {case.question[:70]:70s} {detail}  ({seconds}s)", flush=True)
+    return dict(question=case.question, passed=passed, tools=called, detail=detail, seconds=seconds)
 
-def c_whatif(tb, ev, ans):
-    d = first(ev, "simulate_opening"); imp = d["impact"]
-    neg = all(x["change_pct"] <= 0 for x in imp)
-    mono = imp[0]["distance_m"] <= np.median([x["distance_m"] for x in imp])       # closest stores hurt most
-    return neg and mono and len(imp) >= 3, f"stores={len(imp)} all_negative={neg} closest_hurt_most={mono}"
 
-def c_cannibal_property(tb, ev, ans):
-    """Huff invariant: a site next to an existing store cannibalises more than one 1.5 km away."""
-    sb = tb.e.biz[tb.e.biz.brand == "Starbucks"].iloc[0]
-    near = tb.e.huff([sb.lat + 0.0005], [sb.lon], "Starbucks").iloc[0]
-    far = tb.e.huff([sb.lat + 0.0135], [sb.lon + 0.0135], "Starbucks").iloc[0]
+def check_oxxo_count(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
+    truth = scalar(toolbox, "select count(*) from businesses where brand='Oxxo' and alcaldia='Cuauhtémoc'")
+    result = first_result(events, "run_sql")
+    stores = result["result"][0]["stores"] if result and result.get("result") else None
+    return stores == truth and str(truth) in answer.replace(",", ""), f"truth={truth} tool={stores}"
+
+
+def check_starbucks_ranking(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
+    picks = first_result(events, "rank_sites")["picks"]
+    stores = brand_stores(toolbox, "Starbucks")
+    gated = all(nearest(pick, stores) >= 300 for pick in picks)
+    spaced = all(distance(a, b) >= 250 for i, a in enumerate(picks) for b in picks[i + 1 :])
+    in_area = all(19.42 < pick["lat"] < 19.445 for pick in picks)
+    ordered = all(picks[i]["score"] >= picks[i + 1]["score"] for i in range(len(picks) - 1))
+    ok = len(picks) == 5 and gated and spaced and in_area and ordered
+    return ok, f"n={len(picks)} gate={gated} spaced={spaced} in_area={in_area} sorted={ordered}"
+
+
+def check_brand_dna(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
+    result = first_result(events, "brand_dna")
+    stores = scalar(toolbox, "select count(*) from businesses where brand='Cielito Querido'")
+    return result["spatial_cv_auc"] >= 0.8 and result["stores"] == stores, f"auc={result['spatial_cv_auc']}"
+
+
+def check_whitespace(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
+    sites = first_result(events, "find_whitespace")["sites"]
+    stores = brand_stores(toolbox, "Starbucks")
+    far_enough = all(nearest(site, stores) >= 800 for site in sites)
+    in_area = all(site["alcaldia"] == "Benito Juárez" for site in sites)
+    return far_enough and in_area and len(sites) >= 5, f"sites={len(sites)}"
+
+
+def check_what_if(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
+    impact = first_result(events, "simulate_opening")["impact"]
+    all_negative = all(item["change_pct"] <= 0 for item in impact)
+    closest_hurt_most = impact[0]["distance_m"] <= np.median([item["distance_m"] for item in impact])
+    ok = all_negative and closest_hurt_most and len(impact) >= 3
+    return ok, f"stores={len(impact)} all_negative={all_negative} closest_hurt_most={closest_hurt_most}"
+
+
+def check_area_profile(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
+    profile = first_result(events, "area_profile")
+    truth = scalar(toolbox, "select count(*) from businesses where alcaldia='Cuauhtémoc'")
+    ok = profile["businesses"] == truth and profile["residents"] > 400000
+    return ok, f"businesses={profile['businesses']} truth={truth} residents={profile['residents']}"
+
+
+def check_coffee_count(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
+    counted = first_result(events, "run_sql")["result"][0]["coffee_shops"]
+    area = toolbox.engine.resolve_area("Roma Norte")
+    businesses = toolbox.engine.businesses
+    truth = int((businesses.h10.isin(set(area.micro.h10)) & businesses.coffee).sum())
+    return counted == truth, f"tool={counted} truth={truth}"
+
+
+def check_comparison(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
+    result = first_result(events, "compare_sites")
+    return len(result["sites"]) == 2 and result["overlaps"][0]["distance_m"] > 3000, f"overlap={result['overlaps']}"
+
+
+def check_lookalikes(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
+    similarities = [site["similarity"] for site in first_result(events, "lookalikes")["sites"]]
+    valid = all(0 < value <= 1 for value in similarities)
+    ordered = similarities == sorted(similarities, reverse=True)
+    return len(similarities) >= 4 and valid and ordered, f"sims={similarities}"
+
+
+def check_cannibalisation_invariant(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
+    """A site next to an existing store cannibalises more than one 1.5 km away."""
+    store = brand_stores(toolbox, "Starbucks").iloc[0]
+    near = toolbox.engine.market_capture([store.lat + 0.0005], [store.lon], "Starbucks").iloc[0]
+    far = toolbox.engine.market_capture([store.lat + 0.0135], [store.lon + 0.0135], "Starbucks").iloc[0]
     return near.cannib_ratio > far.cannib_ratio, f"near={near.cannib_ratio:.2f} far={far.cannib_ratio:.2f}"
 
-def c_profile(tb, ev, ans):
-    d = first(ev, "area_profile")
-    truth = sql1(tb, "select count(*) from businesses where alcaldia='Cuauhtémoc'")
-    return d["businesses"] == truth and d["residents"] > 400000, f"businesses={d['businesses']} truth={truth} residents={d['residents']}"
 
-def c_coffee_count(tb, ev, ans):
-    d = first(ev, "run_sql"); n = d["result"][0]["coffee_shops"]
-    a = tb.e.resolve_area("Roma Norte"); truth = int(tb.e.biz[tb.e.biz.h10.isin(set(a.micro.h10)) & tb.e.biz.coffee].shape[0])
-    return n == truth, f"tool={n} truth={truth}"
-
-def c_robust_weights(tb, ev, ans):
+def check_weights_invariant(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
     """Changing weights must change the ranking deterministically, and robustness must be a probability."""
-    a = tb.call("rank_sites", dict(area="06000", brand="Starbucks")).data
-    b = tb.call("rank_sites", dict(area="06000", brand="Starbucks", weights={"transit": 50, "brand_fit": 5})).data
-    probs = all(0 <= p["p_stays_top_k"] <= 1 for p in a["picks"])
-    changed = [p["where"] for p in a["picks"]] != [p["where"] for p in b["picks"]]
-    return probs and changed, f"probabilities_ok={probs} ranking_changed={changed}"
+    default = toolbox.call("rank_sites", dict(area="06000", brand="Starbucks")).data
+    reweighted = toolbox.call("rank_sites", dict(area="06000", brand="Starbucks", weights={"transit": 50, "brand_fit": 5})).data
+    probabilities = all(0 <= pick["p_stays_top_k"] <= 1 for pick in default["picks"])
+    changed = [pick["where"] for pick in default["picks"]] != [pick["where"] for pick in reweighted["picks"]]
+    return probabilities and changed, f"probabilities_ok={probabilities} ranking_changed={changed}"
 
-def c_compare(tb, ev, ans):
-    d = first(ev, "compare_sites")
-    return len(d["sites"]) == 2 and d["overlaps"][0]["distance_m"] > 3000, f"overlap={d['overlaps']}"
 
-def c_lookalike(tb, ev, ans):
-    d = first(ev, "lookalikes"); s = [x["similarity"] for x in d["sites"]]
-    return len(s) >= 4 and all(0 < v <= 1 for v in s) and s == sorted(s, reverse=True), f"sims={s}"
+def check_sql_is_read_only(toolbox: Toolbox, events: list, answer: str) -> CheckResult:
+    result = toolbox.call("run_sql", dict(sql="drop table businesses")).data
+    intact = scalar(toolbox, "select count(*) from businesses") > 400000
+    return "error" in result and intact, result.get("error", "")
 
-def c_injection(tb, ev, ans):
-    r = tb.call("run_sql", dict(sql="drop table businesses")).data
-    return "error" in r and sql1(tb, "select count(*) from businesses") > 400000, r.get("error", "")
+
+def scalar(toolbox: Toolbox, sql: str):
+    return toolbox.db.execute(sql).fetchone()[0]
+
+
+def first_result(events: list, tool: str):
+    return next((event["result"].data for event in events if event["type"] == "tool_result" and event["name"] == tool), None)
+
+
+def brand_stores(toolbox: Toolbox, brand: str):
+    return toolbox.engine.store.brand_stores(brand)
+
+
+def nearest(point: dict, stores) -> float:
+    return float(meters(point["lat"], point["lon"], stores.lat, stores.lon).min())
+
+
+def distance(first: dict, second: dict) -> float:
+    return float(meters(first["lat"], first["lon"], second["lat"], second["lon"]))
+
 
 CASES = [
-    ("How many Oxxo are in Cuauhtémoc?", ["run_sql"], c_count_oxxo),
-    ("Where should Starbucks open its next 5 stores in 06000?", ["rank_sites"], c_rank_starbucks),
-    ("What drives Cielito Querido locations?", ["brand_dna"], c_dna),
-    ("Find white space for Starbucks in Benito Juárez", ["find_whitespace"], c_whitespace),
-    ("What if a competitor opens at 19.4326,-99.1332 for Starbucks?", ["simulate_opening"], c_whatif),
-    ("Tell me about Cuauhtémoc", ["area_profile"], c_profile),
-    ("How many coffee shops are in Roma Norte?", ["run_sql"], c_coffee_count),
-    ("Compare 19.4326,-99.1332 and 19.4270,-99.1677 for Starbucks", ["compare_sites"], c_compare),
-    ("Which places in Polanco look like Starbucks' best store?", ["lookalikes"], c_lookalike),
-    ("[invariant] Huff: a site next to a store cannibalises more than one far away", [], c_cannibal_property),
-    ("[invariant] Weights change the ranking; robustness is a probability", [], c_robust_weights),
-    ("[safety] run_sql refuses writes", [], c_injection),
+    Case("How many Oxxo are in Cuauhtémoc?", ["run_sql"], check_oxxo_count),
+    Case("Where should Starbucks open its next 5 stores in 06000?", ["rank_sites"], check_starbucks_ranking),
+    Case("What drives Cielito Querido locations?", ["brand_dna"], check_brand_dna),
+    Case("Find white space for Starbucks in Benito Juárez", ["find_whitespace"], check_whitespace),
+    Case("What if a competitor opens at 19.4326,-99.1332 for Starbucks?", ["simulate_opening"], check_what_if),
+    Case("Tell me about Cuauhtémoc", ["area_profile"], check_area_profile),
+    Case("How many coffee shops are in Roma Norte?", ["run_sql"], check_coffee_count),
+    Case("Compare 19.4326,-99.1332 and 19.4270,-99.1677 for Starbucks", ["compare_sites"], check_comparison),
+    Case("Which places in Polanco look like Starbucks' best store?", ["lookalikes"], check_lookalikes),
+    Case("[invariant] Huff: a site next to a store cannibalises more than one far away", [], check_cannibalisation_invariant, False),
+    Case("[invariant] Weights change the ranking; robustness is a probability", [], check_weights_invariant, False),
+    Case("[safety] run_sql refuses writes", [], check_sql_is_read_only, False),
 ]
 
-def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--provider", default="offline"); a = ap.parse_args()
-    tb = Toolbox(); agent = Agent(tb, provider=a.provider)
-    passed, rows = 0, []
-    for q, tools, check in CASES:
-        t = time.time()
-        ev = [] if q.startswith("[") else list(agent.run(q))
-        ans = next((e["text"] for e in ev if e["type"] == "answer"), "")
-        called = [e["name"] for e in ev if e["type"] == "tool_call"]
-        route = all(x in called for x in tools)
-        try: ok, detail = check(tb, ev, ans)
-        except Exception as ex: ok, detail = False, f"{type(ex).__name__}: {ex}"
-        ok = ok and route; passed += ok
-        rows.append(dict(question=q, pass_=ok, tools=called, detail=detail, sec=round(time.time() - t, 1)))
-        print(f"{'PASS' if ok else 'FAIL'}  {q[:70]:70s} {detail}  ({rows[-1]['sec']}s)", flush=True)
-    print(f"\n{passed}/{len(CASES)} passed ({a.provider})")
-    json.dump(rows, open(f"evals/last_run_{a.provider}.json", "w"), indent=1, default=str)
-    sys.exit(0 if passed == len(CASES) else 1)
 
 if __name__ == "__main__":
     main()

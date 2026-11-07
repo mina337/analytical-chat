@@ -1,0 +1,8 @@
+.block-container { padding-top: 1.2rem; padding-bottom: 0; }
+h1.atlas { font-size: 1.55rem; margin: 0 0 .1rem 0; letter-spacing: -.01em; }
+.sub { color: #5b6472; font-size: .92rem; margin-bottom: .6rem; }
+.pill { display: inline-block; padding: .12rem .55rem; border-radius: 999px; background: #eef2f7; color: #334; font-size: .78rem; margin-right: .35rem; }
+.pill.ok { background: #e3f4ec; color: #0b6b46; }
+div[data-testid="stChatMessage"] { padding: .55rem .7rem; }
+.legend span { display: inline-block; margin-right: .9rem; font-size: .8rem; color: #445; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .3rem; vertical-align: middle; }

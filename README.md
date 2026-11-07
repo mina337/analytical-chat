@@ -7,13 +7,16 @@ or what happens to your stores if a competitor opens on a given corner. It works
 
 ```bash
 git clone https://github.com/mina337/analytical-chat && cd analytical-chat
-pip install -r requirements.txt
-streamlit run app.py                    # map + chat UI  (works offline; add a key for LLM reasoning)
-export ANTHROPIC_API_KEY=...            # optional – or OPENAI_API_KEY (+ OPENAI_BASE_URL) for any compatible model
-python -m evals.run_evals               # 12 golden questions + invariants (12/12 pass)
+make setup        # pip install -e ".[llm,dev]"
+make data         # build data/store from data/raw and train the 22 brand models (~10 min)
+make app          # map + chat UI; works offline, add a key for LLM reasoning
+make eval         # 12 golden questions + invariants (12/12 pass)
+make lint         # ruff check + format check
 ```
-Data is not in git. Put the INEGI/OSM raw files in `data/raw/` (see `docs/HANDOFF.md`), then build the store and the 22 brand models:
-`python -m siteagent.build --raw data/raw --out data/store && python -m siteagent.pretrain` (~10 min).
+Data is not in git. Put the raw files in `data/raw/` before `make data`: `denue_09_csv.zip`,
+`ageb_mza_urbana_09_cpv2020_csv.zip`, and optionally `osm_06000.json` and `osm_streets_06000.json`.
+`docs/HANDOFF.md` describes how they were fetched. For LLM reasoning, copy `.env.example` to `.env`
+and set `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` for any OpenAI-compatible API).
 
 ## How it compares to the TomTom site-selection agent (our reference)
 
@@ -30,13 +33,20 @@ Data is not in git. Put the INEGI/OSM raw files in `data/raw/` (see `docs/HANDOF
 
 ## Architecture
 ```
-data/raw (INEGI DENUE, Censo 2020, OSM)  ──build.py──▶  data/store  (parquet, H3 res-10 micro-cells)
-                                                            │
-engine.py   catchments · Brand DNA (sklearn) · Huff · robustness · what-if · lookalikes · area LQ
-tools.py    11 tools with JSON schemas, map layers, charts, tables (tools never crash the agent)
-agent.py    Anthropic / OpenAI-compatible tool loop  +  offline planner (no key needed)
-app.py      Streamlit + pydeck (map left, chat right, weight sliders, gate, HTML site report)
-RULES.md    agent rules + metric definitions (nao style)      evals/  golden questions
+data/raw (INEGI DENUE, Censo 2020, OSM) ──build.py──▶ data/store (parquet, H3 res-10 micro-cells, brand models)
+
+siteagent/
+  store.py       load the store            geo.py         distances, text helpers
+  areas.py       resolve any area          features.py    400 m catchments → model features
+  brand_dna.py   learned brand model       huff.py        market share, cannibalisation, what-if
+  profiles.py    site / area profiles      ranking.py     scoring, gates, robustness, white space, lookalikes
+  engine.py      facade over the above
+  tool_specs.py  JSON schemas              tools.py       11 tools (never raise)
+  agent.py       Anthropic / OpenAI loop   planner.py + answers.py   offline planner
+  map_layers.py, charts.py, deck.py, report.py   presentation
+app.py           Streamlit UI (map left, chat right, weight sliders, gate, HTML site report)
+RULES.md         agent rules + metric definitions        evals/   golden questions
+legacy/          the original 06000 prototype (reference only)
 ```
 
 ### Tools

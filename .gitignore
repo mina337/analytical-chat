@@ -7,3 +7,4 @@ __pycache__/
 .ruff_cache/
 evals/last_run_*.json
 .DS_Store
+*.egg-info/

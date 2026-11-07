@@ -1,0 +1,170 @@
+from __future__ import annotations
+
+import math
+
+import pandas as pd
+
+from .areas import AreaResolver
+from .brand_dna import BrandDNA
+from .features import CATCHMENT_RADIUS_M, CatchmentIndex, compute_features
+from .geo import meters, normalize_text
+from .huff import MarketModel
+from .store import DataStore
+
+H9_CELL_KM2 = 0.1053
+IGNORED_STREETS = ("NINGUNO", "SIN NOMBRE")
+EJE_PATTERN = r"^(\d+ (?:Poniente|Oriente|Norte|Sur)\b)"
+
+
+class SiteDescriber:
+    def __init__(self, store: DataStore, areas: AreaResolver, catchments: CatchmentIndex, dna: BrandDNA, market: MarketModel):
+        self.store = store
+        self.areas = areas
+        self.catchments = catchments
+        self.dna = dna
+        self.market = market
+
+    def profile_site(self, lat: float, lon: float, brand: str | None = None, radius: float = CATCHMENT_RADIUS_M) -> dict:
+        catchment = self.catchments.catchment([lat], [lon], radius)
+        features = compute_features(catchment)
+        totals = catchment.iloc[0]
+        nearby = self._businesses_within(lat, lon, radius)
+        profile = dict(
+            lat=lat,
+            lon=lon,
+            radius_m=radius,
+            corner=self.nearest_streets(lat, lon),
+            businesses=int(totals.units),
+            daytime_workers=int(totals.workers),
+            office_workers=int(totals.office_workers),
+            residents=int(totals.pobtot),
+            coffee_shops=int(totals.coffee),
+            hotels=int(totals.n_hotel),
+            culture=int(totals.n_culture),
+            universities=int(totals.n_higher_ed),
+            avg_schooling=_rounded(features.schooling.iat[0], 1),
+            car_share=_rounded(features.car_share.iat[0], 2),
+            nearest_transit=self.catchments.nearest_transit(lat, lon),
+            top_categories=nearby.activity.value_counts().head(6).to_dict(),
+            brands_nearby=nearby[nearby.brand != ""].groupby("brand").distance.min().round().astype(int).sort_values().to_dict(),
+            confidence=self.data_confidence(lat, lon),
+        )
+        if brand:
+            profile.update(self._brand_view(lat, lon, brand, features))
+        return profile
+
+    def area_profile(self, query: str) -> dict:
+        area = self.areas.resolve(query)
+        micro, businesses, city = area.micro, self.areas.businesses_in(area), self.store.businesses
+        counts = businesses.activity.value_counts()
+        km2 = micro.h9.nunique() * H9_CELL_KM2
+        return dict(
+            area=area.name,
+            kind=area.kind,
+            cells=len(micro),
+            approx_km2=round(km2, 2),
+            businesses=len(businesses),
+            per_km2=int(len(businesses) / max(km2, 0.01)),
+            city_per_km2=int(len(city) / (self.store.micro.h9.nunique() * H9_CELL_KM2)),
+            daytime_workers=int(businesses.workers.sum()),
+            residents=int(micro.pobtot.sum()),
+            avg_schooling=round(float(micro.school_x.sum() / max(micro.p15_w.sum(), 1)), 1),
+            city_avg_schooling=round(float(self.store.micro.school_x.sum() / self.store.micro.p15_w.sum()), 1),
+            car_share=round(float(micro.vph_autom.sum() / max(micro.vivpar_hab.sum(), 1)), 2),
+            street_vendor_share=round(float((businesses.unit_type == "Semifijo").mean()), 3),
+            opened_since_2024=round(float((businesses.year >= 2024).mean()), 3),
+            transit_nodes=int(micro.transit.sum()),
+            specialities=_specialities(businesses, city, counts),
+            top_activities=counts.head(8).to_dict(),
+            brands=businesses[businesses.brand != ""].brand.value_counts().to_dict(),
+            top_streets=businesses.street.str.title().value_counts().head(6).to_dict(),
+            top_centers=_named_centers(businesses),
+        )
+
+    def compare_sites(self, points: list[tuple[float, float]], brand: str) -> dict:
+        sites = []
+        for lat, lon in points:
+            profile = self.profile_site(lat, lon, brand)
+            profile.pop("top_categories", None)
+            sites.append(profile)
+        overlaps = [_overlap(i, j, points[i], points[j]) for i in range(len(points)) for j in range(i + 1, len(points))]
+        return dict(sites=sites, overlaps=overlaps)
+
+    def nearest_streets(self, lat: float, lon: float) -> str:
+        nearby = self.store.businesses_near(lat, lon, 0.0015)
+        if not len(nearby):
+            return f"{lat:.5f}, {lon:.5f}"
+        nearby = nearby.assign(distance=meters(lat, lon, nearby.lat, nearby.lon)).sort_values("distance").head(40)
+        street_names = nearby.street.fillna("").str.title().str.replace(EJE_PATTERN, r"Eje \1", regex=True)
+        by_distance = nearby.groupby(street_names).distance.min().sort_values()
+        names = _distinct_streets(by_distance.index)[:2]
+        return " & ".join(names) if names else f"{lat:.5f}, {lon:.5f}"
+
+    def data_confidence(self, lat: float, lon: float) -> str:
+        """A/B/C from census geocoding precision, DENUE freshness and stacked (shared-coordinate) records."""
+        blocks = self.store.blocks
+        nearby_blocks = blocks[(abs(blocks.lat - lat) < 0.004) & (abs(blocks.lon - lon) < 0.004)]
+        nearby = self.store.businesses_near(lat, lon, 0.003)
+        block_precision = float((nearby_blocks.geo == "block").mean()) if len(nearby_blocks) else 0
+        freshness = float((nearby.year >= 2023).mean()) if len(nearby) else 0
+        stacked = float(nearby.groupby(["lat", "lon"]).size().gt(10).sum() > 3) if len(nearby) else 0
+        score = 0.5 * block_precision + 0.4 * min(freshness / 0.4, 1) + 0.1 * (1 - stacked)
+        return "A" if score >= 0.75 else ("B" if score >= 0.5 else "C")
+
+    def _brand_view(self, lat: float, lon: float, brand: str, features: pd.DataFrame) -> dict:
+        _, percentile = self.dna.fit_score(brand, features)
+        capture = self.market.capture([lat], [lon], brand).iloc[0]
+        own = self.store.brand_stores(brand)
+        return dict(
+            brand=brand,
+            fit_percentile=round(float(percentile[0]) * 100),
+            drivers=self.dna.explain(brand, features.iloc[0]),
+            huff_captured=round(float(capture.captured)),
+            huff_cannibalised=round(float(capture.cannibalised)),
+            cannibalisation_ratio=round(float(capture.cannib_ratio), 2),
+            nearest_own_m=int(meters(lat, lon, own.lat, own.lon).min()) if len(own) else None,
+        )
+
+    def _businesses_within(self, lat: float, lon: float, radius: float) -> pd.DataFrame:
+        nearby = self.store.businesses_near(lat, lon, 0.004).copy()
+        nearby["distance"] = meters(lat, lon, nearby.lat, nearby.lon)
+        return nearby[nearby.distance <= radius]
+
+
+def _specialities(businesses: pd.DataFrame, city: pd.DataFrame, counts: pd.Series) -> list[dict]:
+    """Location quotient: an activity's share here divided by its share city-wide (min. 15 establishments)."""
+    quotient = (businesses.activity.value_counts(normalize=True) / city.activity.value_counts(normalize=True)).dropna()
+    quotient = quotient[counts.reindex(quotient.index).fillna(0) >= 15].sort_values(ascending=False)
+    return [dict(activity=activity, lq=round(float(value), 1), n=int(counts[activity])) for activity, value in quotient.head(8).items()]
+
+
+def _named_centers(businesses: pd.DataFrame) -> dict:
+    named = businesses[businesses.center_name.notna() & (businesses.center_name != "SIN NOMBRE")]
+    return named.center_name.str.title().value_counts().head(5).to_dict()
+
+
+def _distinct_streets(names) -> list[str]:
+    seen, distinct = set(), []
+    for name in names:
+        key = normalize_text(name)
+        if name and key not in seen and key not in IGNORED_STREETS:
+            seen.add(key)
+            distinct.append(name)
+    return distinct
+
+
+def _overlap(i: int, j: int, first: tuple[float, float], second: tuple[float, float], radius: float = CATCHMENT_RADIUS_M) -> dict:
+    """Share of one circular catchment covered by the other (lens area / circle area)."""
+    distance = float(meters(*first, *second))
+    if distance >= 2 * radius:
+        share = 0.0
+    else:
+        lens = 2 * radius * radius * math.acos(distance / (2 * radius)) - distance / 2 * math.sqrt(
+            4 * radius * radius - distance * distance
+        )
+        share = lens / (math.pi * radius * radius)
+    return dict(a=i + 1, b=j + 1, distance_m=int(distance), catchment_overlap=round(share, 2))
+
+
+def _rounded(value, digits: int):
+    return round(float(value), digits) if pd.notna(value) else None
