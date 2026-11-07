@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import os
 from collections.abc import Iterator
 from pathlib import Path
 
+from .config import DEFAULT_MODELS, LLMConfig, load_llm_config
 from .planner import OfflinePlanner
 from .tool_specs import TOOL_SPECS
 from .tools import Toolbox
@@ -16,7 +16,6 @@ from .tools import Toolbox
 RULES = (Path(__file__).resolve().parent.parent / "RULES.md").read_text()
 MAX_STEPS = 8
 MAX_TOOL_RESULT_CHARS = 15000
-DEFAULT_MODELS = {"anthropic": "claude-sonnet-5-5", "openai": "gpt-4.1"}
 STEP_LIMIT_ANSWER = "I hit the step limit; here is what the tools returned above."
 SETTINGS_NOTE = (
     "Use these weights/gate in rank_sites unless the user says otherwise; use brand/area as defaults when the question omits them."
@@ -24,10 +23,14 @@ SETTINGS_NOTE = (
 
 
 class Agent:
-    def __init__(self, toolbox: Toolbox | None = None, provider: str | None = None, model: str | None = None):
+    def __init__(self, toolbox: Toolbox | None = None, provider: str | None = None, config: LLMConfig | None = None):
+        """`provider` may only switch to "offline"; the LLM provider, model and key come from config.toml."""
+        self.config = config or load_llm_config()
+        self.provider = provider or self.config.provider
+        if self.provider not in ("offline", self.config.provider):
+            raise ValueError(f"config.toml has no usable '{self.provider}' key (configured: {self.config.provider})")
+        self.model = self.config.model or DEFAULT_MODELS[self.provider]
         self.toolbox = toolbox or Toolbox()
-        self.provider = provider or _detect_provider()
-        self.model = model or os.getenv("SITEAGENT_MODEL") or DEFAULT_MODELS.get(self.provider, "")
         self.planner = OfflinePlanner(self.toolbox)
 
     def run(self, question: str, history: list | None = None, prefs: dict | None = None) -> Iterator[dict]:
@@ -44,7 +47,7 @@ class Agent:
     def _run_anthropic(self, question: str, history: list) -> Iterator[dict]:
         import anthropic
 
-        client = anthropic.Anthropic()
+        client = anthropic.Anthropic(api_key=self.config.api_key)
         messages = [{"role": turn["role"], "content": turn["content"]} for turn in _text_turns(history)]
         messages.append({"role": "user", "content": question})
         for _ in range(MAX_STEPS):
@@ -66,7 +69,7 @@ class Agent:
     def _run_openai(self, question: str, history: list) -> Iterator[dict]:
         from openai import OpenAI
 
-        client = OpenAI(base_url=os.getenv("OPENAI_BASE_URL") or None)
+        client = OpenAI(api_key=self.config.api_key, base_url=self.config.base_url)
         messages = [{"role": "system", "content": system_prompt()}, *_text_turns(history), {"role": "user", "content": question}]
         for _ in range(MAX_STEPS):
             message = client.chat.completions.create(model=self.model, messages=messages, tools=_openai_tools()).choices[0].message
@@ -89,12 +92,6 @@ class Agent:
 
 def system_prompt() -> str:
     return f"{RULES}\n\nToday is {dt.date.today().isoformat()}. Answer in the user's language."
-
-
-def _detect_provider() -> str:
-    if os.getenv("ANTHROPIC_API_KEY"):
-        return "anthropic"
-    return "openai" if os.getenv("OPENAI_API_KEY") else "offline"
 
 
 def _with_settings(question: str, prefs: dict | None) -> str:

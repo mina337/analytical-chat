@@ -19,6 +19,7 @@ dependencies = [
     "pydeck>=0.9",
     "plotly>=5.20",
     "jsonschema>=4.0",
+    "tomli>=2.0; python_version < '3.11'",
 ]
 
 [project.optional-dependencies]

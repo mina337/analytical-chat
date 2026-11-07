@@ -8,3 +8,4 @@ __pycache__/
 evals/last_run_*.json
 .DS_Store
 *.egg-info/
+config.toml

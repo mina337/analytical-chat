@@ -9,14 +9,15 @@ or what happens to your stores if a competitor opens on a given corner. It works
 git clone https://github.com/mina337/analytical-chat && cd analytical-chat
 make setup        # pip install -e ".[llm,dev]"
 make data         # build data/store from data/raw and train the 22 brand models (~10 min)
-make app          # map + chat UI; works offline, add a key for LLM reasoning
+make app          # map + chat UI; works offline, add a key in config.toml for LLM reasoning
 make eval         # 12 golden questions + invariants (12/12 pass)
 make lint         # ruff check + format check
 ```
 Data is not in git. Put the raw files in `data/raw/` before `make data`: `denue_09_csv.zip`,
 `ageb_mza_urbana_09_cpv2020_csv.zip`, and optionally `osm_06000.json` and `osm_streets_06000.json`.
-`docs/HANDOFF.md` describes how they were fetched. For LLM reasoning, copy `.env.example` to `.env`
-and set `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` for any OpenAI-compatible API).
+`docs/HANDOFF.md` describes how they were fetched. For LLM reasoning, copy `config.example.toml` to
+`config.toml` (git-ignored) and set `provider`, `model` and `api_key` — `openai` covers any OpenAI-compatible API
+via `base_url` (Gemini, Groq, Ollama…).
 
 ## How it compares to the TomTom site-selection agent (our reference)
 

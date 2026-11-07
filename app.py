@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import os
 from pathlib import Path
 
 import plotly.graph_objects as go
@@ -13,6 +12,7 @@ import streamlit as st
 
 from siteagent import answers
 from siteagent.agent import Agent
+from siteagent.config import load_llm_config
 from siteagent.deck import fit_view, to_deck_layers
 from siteagent.ranking import FACTORS
 from siteagent.report import site_report_html
@@ -22,7 +22,7 @@ STYLESHEET = Path(__file__).parent / "assets" / "app.css"
 DEFAULT_VIEW = dict(lat=19.4326, lon=-99.1332, zoom=14)
 SESSION_DEFAULTS = dict(messages=[], layers=[], chart=None, table=None, view=DEFAULT_VIEW, last_rank=None)
 HISTORY_TURNS = 8
-ENGINE_HELP = "offline = deterministic planner (no API key). Set ANTHROPIC_API_KEY or OPENAI_API_KEY for full LLM reasoning."
+ENGINE_HELP = "offline = deterministic planner (no API key). Add your provider and key to config.toml for full LLM reasoning."
 LEGEND = [
     ("#111827", "Top picks"),
     ("#00704a", "Existing brand stores"),
@@ -222,12 +222,8 @@ def absorb(result) -> None:
 
 
 def available_providers() -> list[str]:
-    providers = ["offline"]
-    if os.getenv("ANTHROPIC_API_KEY"):
-        providers.append("anthropic")
-    if os.getenv("OPENAI_API_KEY"):
-        providers.append("openai")
-    return providers
+    configured = load_llm_config().provider
+    return ["offline"] if configured == "offline" else ["offline", configured]
 
 
 main()

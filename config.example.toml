@@ -1,0 +1,9 @@
+# Copy to config.toml (git-ignored) and fill in. Without a key the app uses the offline planner.
+
+[llm]
+# anthropic | openai | offline   ("openai" = any OpenAI-compatible API, e.g. Gemini, Groq, Ollama)
+provider = "anthropic"
+model = "claude-sonnet-5-5"
+api_key = ""
+# Only for OpenAI-compatible providers, e.g. "https://generativelanguage.googleapis.com/v1beta/openai/"
+base_url = ""
