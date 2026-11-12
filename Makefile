@@ -2,7 +2,7 @@ PYTHON ?= python3
 RAW ?= data/raw
 STORE ?= data/store
 
-.PHONY: setup data models app eval lint format
+.PHONY: setup data models app eval lint format deploy-hf
 
 setup:
 	$(PYTHON) -m pip install -e ".[llm,dev]"
@@ -27,3 +27,6 @@ lint:
 format:
 	$(PYTHON) -m ruff check --fix .
 	$(PYTHON) -m ruff format .
+
+deploy-hf:
+	$(PYTHON) scripts/deploy_huggingface.py $(SPACE)

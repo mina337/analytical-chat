@@ -7,3 +7,7 @@ model = "claude-sonnet-5-5"
 api_key = ""
 # Only for OpenAI-compatible providers, e.g. "https://generativelanguage.googleapis.com/v1beta/openai/"
 base_url = ""
+
+[app]
+# When set, visitors must enter this passcode before using the app (recommended for any public link).
+passcode = ""

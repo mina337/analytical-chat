@@ -19,6 +19,21 @@ Data is not in git. Put the raw files in `data/raw/` before `make data`: `denue_
 `config.toml` (git-ignored) and set `provider`, `model` and `api_key` — `openai` covers any OpenAI-compatible API
 via `base_url` (Gemini, Groq, Ollama…).
 
+## Deploy a demo (Hugging Face Spaces, free)
+
+The free CPU Space (16 GB RAM) runs the app as a Docker container from `deploy/Dockerfile`.
+
+```bash
+pip install -e ".[deploy]"
+hf auth login                                   # once, with a *write* token from huggingface.co/settings/tokens
+make deploy-hf SPACE=<your-username>/atlas-site-selection
+```
+
+The script creates the Space, stores your local `config.toml` as the private Space secret `CONFIG_TOML`
+(written back to `config.toml` when the container starts; never uploaded as a file) and uploads code, data and
+models. Set `[app] passcode` in `config.toml` first: the Space URL is public and the passcode protects your LLM key.
+Rerun the same command to redeploy. Free Spaces sleep after ~48 h without visitors and wake on the next visit.
+
 ## How it compares to the TomTom site-selection agent (our reference)
 
 | | TomTom agent toolkit | Atlas |

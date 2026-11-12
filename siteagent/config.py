@@ -27,6 +27,16 @@ class LLMConfig:
         return self.provider == "offline" or bool(self.api_key)
 
 
+@dataclass(frozen=True)
+class AppConfig:
+    passcode: str = ""
+
+
+def load_app_config(path: Path = CONFIG_FILE) -> AppConfig:
+    """Reads the [app] section of config.toml; an empty passcode leaves the app open."""
+    return AppConfig(passcode=str(_read(path).get("app", {}).get("passcode", "")))
+
+
 def load_llm_config(path: Path = CONFIG_FILE) -> LLMConfig:
     """Reads the [llm] section of config.toml; a missing file or missing key means the offline planner."""
     section = _read(path).get("llm", {})

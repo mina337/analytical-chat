@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hmac
 import json
 from pathlib import Path
 
@@ -12,7 +13,7 @@ import streamlit as st
 
 from siteagent import answers
 from siteagent.agent import Agent
-from siteagent.config import load_llm_config
+from siteagent.config import load_app_config, load_llm_config
 from siteagent.deck import fit_view, to_deck_layers
 from siteagent.ranking import FACTORS
 from siteagent.report import site_report_html
@@ -35,6 +36,8 @@ LEGEND = [
 def main() -> None:
     st.set_page_config(page_title="Atlas · Site-selection agent", page_icon="📍", layout="wide")
     st.markdown(f"<style>{STYLESHEET.read_text()}</style>", unsafe_allow_html=True)
+    if not passcode_accepted():
+        return
     toolbox = load_toolbox()
     for key, value in SESSION_DEFAULTS.items():
         st.session_state.setdefault(key, value)
@@ -48,6 +51,20 @@ def main() -> None:
         render_chat(agent, settings["prefs"])
     with map_column:
         render_map_panel()
+
+
+def passcode_accepted() -> bool:
+    expected = load_app_config().passcode
+    if not expected or st.session_state.get("unlocked"):
+        return True
+    st.markdown('<h1 class="atlas">📍 Atlas — site-selection agent</h1>', unsafe_allow_html=True)
+    entered = st.text_input("Passcode", type="password", placeholder="Enter the passcode you were sent")
+    if entered and hmac.compare_digest(entered, expected):
+        st.session_state.unlocked = True
+        st.rerun()
+    if entered:
+        st.error("That passcode isn't right.")
+    return False
 
 
 @st.cache_resource(show_spinner="Loading the city (462k businesses, 9.1M residents)…")
