@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from .geo import clean_store_name, meters
-from .store import DataStore
+from .store import DataStore, counts
 
 DISTANCE_DECAY = 2.0
 MAX_TRIP_M = 1200.0
@@ -15,6 +15,7 @@ INDEPENDENT_ATTRACTION = 1.0
 COMPETITOR_CODE_COVERAGE = 0.85
 CAPTURE_MARGIN_LAT, CAPTURE_MARGIN_LON = 0.012, 0.013
 WHAT_IF_RADIUS_M = 1500.0
+CELLS_PER_CHUNK = 500
 WHAT_IF_MARGIN_LAT, WHAT_IF_MARGIN_LON = 0.02, 0.022
 
 
@@ -35,15 +36,12 @@ class MarketModel:
             competitors.lat.between(lat_range[0] - CAPTURE_MARGIN_LAT, lat_range[1] + CAPTURE_MARGIN_LAT)
             & competitors.lon.between(lon_range[0] - CAPTURE_MARGIN_LON, lon_range[1] + CAPTURE_MARGIN_LON)
         ]
-        pull = _pull(cells, nearby.lat.values, nearby.lon.values) * nearby.attr.values[None]
-        total_pull, own_pull = pull.sum(1), pull[:, nearby.own.values].sum(1)
-        new_pull = _pull(cells, candidate_lat, candidate_lon) * new_attraction
-        pull_after = total_pull[:, None] + new_pull
-        share_new = _safe_divide(new_pull, pull_after)
-        own_share_before = np.where(total_pull > 0, own_pull / np.where(total_pull > 0, total_pull, 1), 0)
-        own_share_after = _safe_divide(np.broadcast_to(own_pull[:, None], pull_after.shape), pull_after)
-        captured = (demand[:, None] * share_new).sum(0)
-        cannibalised = (demand[:, None] * (own_share_before[:, None] - own_share_after)).sum(0)
+        captured, cannibalised = np.zeros(len(candidate_lat)), np.zeros(len(candidate_lat))
+        for start in range(0, len(cells), CELLS_PER_CHUNK):
+            chunk = slice(start, start + CELLS_PER_CHUNK)
+            won, taken = _capture_chunk(cells.iloc[chunk], demand[chunk], nearby, candidate_lat, candidate_lon, new_attraction)
+            captured += won
+            cannibalised += taken
         return pd.DataFrame(
             {
                 "captured": captured,
@@ -91,7 +89,7 @@ class MarketModel:
     def competitor_set(self, brand: str) -> tuple[pd.DataFrame, list[str]]:
         """Rivals = establishments in the activity codes covering 85% of the brand's own stores."""
         businesses = self.store.businesses
-        code_share = self.store.brand_stores(brand).code.value_counts(normalize=True).cumsum()
+        code_share = counts(self.store.brand_stores(brand).code, normalize=True).cumsum()
         codes = list(code_share[code_share.shift(fill_value=0) < COMPETITOR_CODE_COVERAGE].index)
         competitors = businesses[businesses.code.isin(codes)]
         if "722515" in codes:
@@ -114,6 +112,21 @@ def demand_of(cells: pd.DataFrame) -> np.ndarray:
     spend_index = np.clip(schooling / 11.0, 0.6, 1.6)
     visitors = 25 * cells.n_hotel + 20 * cells.n_culture + 30 * cells.n_higher_ed + 0.3 * cells.mall_units
     return ((cells.pobtot + 0.7 * cells.workers + visitors) * spend_index).to_numpy(float)
+
+
+def _capture_chunk(cells: pd.DataFrame, demand: np.ndarray, stores: pd.DataFrame, candidate_lat, candidate_lon, new_attraction: float):
+    """Demand a set of cells sends to each candidate, and the part of it taken from the brand's own stores.
+    Processed in chunks of cells so memory stays flat for whole-alcaldía questions."""
+    pull = _pull(cells, stores.lat.values, stores.lon.values) * stores.attr.values[None]
+    total_pull, own_pull = pull.sum(1), pull[:, stores.own.values].sum(1)
+    new_pull = _pull(cells, candidate_lat, candidate_lon) * new_attraction
+    pull_after = total_pull[:, None] + new_pull
+    share_new = _safe_divide(new_pull, pull_after)
+    own_share_before = np.where(total_pull > 0, own_pull / np.where(total_pull > 0, total_pull, 1), 0)
+    own_share_after = _safe_divide(np.broadcast_to(own_pull[:, None], pull_after.shape), pull_after)
+    captured = (demand[:, None] * share_new).sum(0)
+    cannibalised = (demand[:, None] * (own_share_before[:, None] - own_share_after)).sum(0)
+    return captured, cannibalised
 
 
 def _pull(cells: pd.DataFrame, store_lat, store_lon) -> np.ndarray:

@@ -17,6 +17,7 @@ from .areas import Area, AreaResolver
 from .brand_dna import BrandDNA
 from .features import CatchmentIndex
 from .huff import MarketModel
+from .memory import release_memory
 from .profiles import SiteDescriber
 from .ranking import SiteRanker
 from .store import DEFAULT_STORE_DIR, DataStore
@@ -32,6 +33,7 @@ class Engine:
         self.describer = SiteDescriber(self.store, self.areas, self.catchments, self.dna, self.market)
         self.ranker = SiteRanker(self.store, self.areas, self.catchments, self.dna, self.market, self.describer)
         self.brands = sorted(self.store.brand_store_counts().index)
+        release_memory()
 
     @property
     def businesses(self) -> pd.DataFrame:

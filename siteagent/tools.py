@@ -14,6 +14,7 @@ import pandas as pd
 from . import charts, map_layers
 from .engine import Engine
 from .features import FEATURE_LABELS
+from .memory import release_memory
 from .ranking import FACTORS
 
 NOT_MEASURED = ["rent / real-estate cost", "measured footfall counts", "household income (schooling is the proxy)", "client sales"]
@@ -25,6 +26,7 @@ SQL_TABLES = ("businesses", "micro", "blocks")
 READ_ONLY_SQL = re.compile(r"(?is)^\s*(with|select)\b")
 WRITE_KEYWORDS = re.compile(r"(?i)\b(insert|update|delete|drop|create|alter|copy|attach|install|load|pragma|export)\b")
 MAX_SQL_ROWS_FOR_AGENT = 200
+DUCKDB_MEMORY_LIMIT = "128MB"
 
 
 @dataclass
@@ -39,7 +41,7 @@ class ToolResult:
 class Toolbox:
     def __init__(self, engine: Engine | None = None):
         self.engine = engine or Engine()
-        self.db = duckdb.connect()
+        self.db = duckdb.connect(config={"memory_limit": DUCKDB_MEMORY_LIMIT, "threads": 1})
         for table in SQL_TABLES:
             path = (self.engine.store_dir / f"{table}.parquet").as_posix()
             self.db.execute(f"create view {table} as select * from read_parquet('{path}')")
@@ -67,6 +69,8 @@ class Toolbox:
             return tool(**arguments)
         except Exception as error:
             return ToolResult({"error": f"{type(error).__name__}: {error}"})
+        finally:
+            release_memory()
 
     def canonical_brand(self, brand: str) -> str:
         wanted = _brand_key(brand)

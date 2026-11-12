@@ -9,7 +9,7 @@ from .brand_dna import BrandDNA
 from .features import CATCHMENT_RADIUS_M, CatchmentIndex, compute_features
 from .geo import meters, normalize_text
 from .huff import MarketModel
-from .store import DataStore
+from .store import DataStore, counts
 
 H9_CELL_KM2 = 0.1053
 IGNORED_STREETS = ("NINGUNO", "SIN NOMBRE")
@@ -23,6 +23,7 @@ class SiteDescriber:
         self.catchments = catchments
         self.dna = dna
         self.market = market
+        self._city_activity_share: pd.Series | None = None
 
     def profile_site(self, lat: float, lon: float, brand: str | None = None, radius: float = CATCHMENT_RADIUS_M) -> dict:
         catchment = self.catchments.catchment([lat], [lon], radius)
@@ -45,7 +46,7 @@ class SiteDescriber:
             avg_schooling=_rounded(features.schooling.iat[0], 1),
             car_share=_rounded(features.car_share.iat[0], 2),
             nearest_transit=self.catchments.nearest_transit(lat, lon),
-            top_categories=nearby.activity.value_counts().head(6).to_dict(),
+            top_categories=counts(nearby.activity).head(6).to_dict(),
             brands_nearby=nearby[nearby.brand != ""].groupby("brand").distance.min().round().astype(int).sort_values().to_dict(),
             confidence=self.data_confidence(lat, lon),
         )
@@ -56,7 +57,7 @@ class SiteDescriber:
     def area_profile(self, query: str) -> dict:
         area = self.areas.resolve(query)
         micro, businesses, city = area.micro, self.areas.businesses_in(area), self.store.businesses
-        counts = businesses.activity.value_counts()
+        activity_counts = counts(businesses.activity)
         km2 = micro.h9.nunique() * H9_CELL_KM2
         return dict(
             area=area.name,
@@ -74,10 +75,10 @@ class SiteDescriber:
             street_vendor_share=round(float((businesses.unit_type == "Semifijo").mean()), 3),
             opened_since_2024=round(float((businesses.year >= 2024).mean()), 3),
             transit_nodes=int(micro.transit.sum()),
-            specialities=_specialities(businesses, city, counts),
-            top_activities=counts.head(8).to_dict(),
-            brands=businesses[businesses.brand != ""].brand.value_counts().to_dict(),
-            top_streets=businesses.street.str.title().value_counts().head(6).to_dict(),
+            specialities=_specialities(businesses, self._city_share(), activity_counts),
+            top_activities=activity_counts.head(8).to_dict(),
+            brands=counts(businesses[businesses.brand != ""].brand).to_dict(),
+            top_streets=counts(businesses.street.astype("str").str.title()).head(6).to_dict(),
             top_centers=_named_centers(businesses),
         )
 
@@ -95,7 +96,7 @@ class SiteDescriber:
         if not len(nearby):
             return f"{lat:.5f}, {lon:.5f}"
         nearby = nearby.assign(distance=meters(lat, lon, nearby.lat, nearby.lon)).sort_values("distance").head(40)
-        street_names = nearby.street.fillna("").str.title().str.replace(EJE_PATTERN, r"Eje \1", regex=True)
+        street_names = nearby.street.astype("str").fillna("").str.title().str.replace(EJE_PATTERN, r"Eje \1", regex=True)
         by_distance = nearby.groupby(street_names).distance.min().sort_values()
         names = _distinct_streets(by_distance.index)[:2]
         return " & ".join(names) if names else f"{lat:.5f}, {lon:.5f}"
@@ -110,6 +111,12 @@ class SiteDescriber:
         stacked = float(nearby.groupby(["lat", "lon"]).size().gt(10).sum() > 3) if len(nearby) else 0
         score = 0.5 * block_precision + 0.4 * min(freshness / 0.4, 1) + 0.1 * (1 - stacked)
         return "A" if score >= 0.75 else ("B" if score >= 0.5 else "C")
+
+    def _city_share(self) -> pd.Series:
+        if self._city_activity_share is None:
+            share = self.store.businesses.activity.value_counts(normalize=True)
+            self._city_activity_share = share[share > 0].rename(index=str)
+        return self._city_activity_share
 
     def _brand_view(self, lat: float, lon: float, brand: str, features: pd.DataFrame) -> dict:
         _, percentile = self.dna.fit_score(brand, features)
@@ -131,16 +138,18 @@ class SiteDescriber:
         return nearby[nearby.distance <= radius]
 
 
-def _specialities(businesses: pd.DataFrame, city: pd.DataFrame, counts: pd.Series) -> list[dict]:
+def _specialities(businesses: pd.DataFrame, city_share: pd.Series, activity_counts: pd.Series) -> list[dict]:
     """Location quotient: an activity's share here divided by its share city-wide (min. 15 establishments)."""
-    quotient = (businesses.activity.value_counts(normalize=True) / city.activity.value_counts(normalize=True)).dropna()
-    quotient = quotient[counts.reindex(quotient.index).fillna(0) >= 15].sort_values(ascending=False)
-    return [dict(activity=activity, lq=round(float(value), 1), n=int(counts[activity])) for activity, value in quotient.head(8).items()]
+    quotient = (counts(businesses.activity, normalize=True) / city_share).dropna()
+    quotient = quotient[activity_counts.reindex(quotient.index).fillna(0) >= 15].sort_values(ascending=False)
+    return [
+        dict(activity=activity, lq=round(float(value), 1), n=int(activity_counts[activity])) for activity, value in quotient.head(8).items()
+    ]
 
 
 def _named_centers(businesses: pd.DataFrame) -> dict:
     named = businesses[businesses.center_name.notna() & (businesses.center_name != "SIN NOMBRE")]
-    return named.center_name.str.title().value_counts().head(5).to_dict()
+    return counts(named.center_name.astype("str").str.title()).head(5).to_dict()
 
 
 def _distinct_streets(names) -> list[str]:
