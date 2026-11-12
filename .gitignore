@@ -1,5 +1,4 @@
 data/raw/
-data/store/
 __pycache__/
 *.pyc
 .venv/
