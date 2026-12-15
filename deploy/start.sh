@@ -4,7 +4,8 @@ set -e
 if [ -n "$CONFIG_TOML" ] && [ ! -f config.toml ]; then
     printf '%s\n' "$CONFIG_TOML" > config.toml
 fi
-exec python -m streamlit run app.py \
+# APP=datachat_app.py serves the generic data chat instead of Atlas.
+exec python -m streamlit run "${APP:-app.py}" \
     --server.port "${PORT:-7860}" \
     --server.address 0.0.0.0 \
     --server.headless true \

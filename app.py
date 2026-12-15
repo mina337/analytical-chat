@@ -1,4 +1,5 @@
-"""Atlas – site-selection agent for Ciudad de México. Run with `streamlit run app.py`."""
+"""Atlas – site-selection agent, one region at a time (Mexico City, Dallas–Fort Worth…). Run with `streamlit run app.py`.
+Open a region directly with ?region=<key>, e.g. ?region=dfw."""
 
 from __future__ import annotations
 
@@ -16,13 +17,20 @@ from siteagent.agent import Agent
 from siteagent.config import load_app_config, load_llm_config
 from siteagent.deck import fit_view, to_deck_layers
 from siteagent.ranking import FACTORS
+from siteagent.region import Region, available_regions, load_region
 from siteagent.report import site_report_html
 from siteagent.tools import Toolbox
 
 STYLESHEET = Path(__file__).parent / "assets" / "app.css"
-DEFAULT_VIEW = dict(lat=19.4326, lon=-99.1332, zoom=14)
-SESSION_DEFAULTS = dict(messages=[], layers=[], chart=None, table=None, view=DEFAULT_VIEW, last_rank=None)
+DEFAULT_ZOOM = 14
+SESSION_DEFAULTS = dict(messages=[], layers=[], chart=None, table=None, last_rank=None)
 HISTORY_TURNS = 8
+USE_CASE_EXAMPLES = [
+    "Where should we build a data center in Collin?",
+    "Best last-mile delivery station sites in Dallas County",
+    "Top 3 regional distribution center locations in DFW",
+    "What does it take to site a data center?",
+]
 ENGINE_HELP = "offline = deterministic planner (no API key). Add your provider and key to config.toml for full LLM reasoning."
 LEGEND = [
     ("#111827", "Top picks"),
@@ -38,9 +46,11 @@ def main() -> None:
     st.markdown(f"<style>{STYLESHEET.read_text()}</style>", unsafe_allow_html=True)
     if not passcode_accepted():
         return
-    toolbox = load_toolbox()
+    region = choose_region()
+    toolbox = load_toolbox(region.key)
     for key, value in SESSION_DEFAULTS.items():
         st.session_state.setdefault(key, value)
+    st.session_state.setdefault("view", default_view(region))
     settings = render_sidebar(toolbox)
     agent = Agent(toolbox, provider=settings["provider"])
     render_header(toolbox, settings["provider"])
@@ -67,9 +77,29 @@ def passcode_accepted() -> bool:
     return False
 
 
-@st.cache_resource(show_spinner="Loading the city (462k businesses, 9.1M residents)…")
-def load_toolbox() -> Toolbox:
-    return Toolbox()
+def choose_region() -> Region:
+    """Region from the sidebar, defaulting to ?region= in the link. Switching clears the chat and the map."""
+    keys = available_regions()
+    requested = st.query_params.get("region")
+    names = {key: load_region(key).name for key in keys}
+    preferred = requested if requested in keys else load_region().key
+    key = st.sidebar.selectbox("Region", keys, index=keys.index(preferred) if preferred in keys else 0, format_func=names.get)
+    if st.session_state.get("region") != key:
+        for name in (*SESSION_DEFAULTS, "view"):
+            st.session_state.pop(name, None)
+        st.session_state.region = key
+        st.query_params["region"] = key
+    return load_region(key)
+
+
+def default_view(region: Region) -> dict:
+    return dict(lat=region.center[0], lon=region.center[1], zoom=DEFAULT_ZOOM)
+
+
+@st.cache_resource(show_spinner="Loading the region's data…", max_entries=1)
+def load_toolbox(region_key: str) -> Toolbox:
+    """One region in memory at a time, so the free host can serve several regions."""
+    return Toolbox(region=load_region(region_key))
 
 
 def render_sidebar(toolbox: Toolbox) -> dict:
@@ -79,12 +109,14 @@ def render_sidebar(toolbox: Toolbox) -> dict:
         provider = st.selectbox("Reasoning engine", providers, index=len(providers) - 1, help=ENGINE_HELP)
         brands = list(toolbox.engine.brand_store_counts().index)
         brand = st.selectbox("Brand lens", brands, index=brands.index("Starbucks") if "Starbucks" in brands else 0)
-        area = st.text_input("Area", "06000", help="Postal code, colonia, alcaldía, landmark or 'lat,lon,radius_m'")
+        region = toolbox.region
+        area = st.text_input("Area", region.default_area, help=region.area_hint)
         st.markdown("**Factor weights**")
         weights = {factor: st.slider(label, 0, 50, default, key="w_" + factor) for factor, (label, default) in FACTORS.items()}
-        gate = st.slider(f"Gate: min distance from an existing {brand} (m)", 0, 1500, 300, 50)
+        gate_default, gate_step = int(region.meters(300)), int(region.meters(50))
+        gate = st.slider(f"Gate: min distance from an existing {brand} (m)", 0, int(region.meters(1500)), gate_default, gate_step)
         rerank = st.button("Rank sites with these settings", type="primary", use_container_width=True)
-        st.caption("Data: INEGI DENUE 05/2026 · Censo 2020 by block · OSM (06000). Rent, measured footfall and sales are not measured.")
+        st.caption(f"Data: {region.sources}. Not measured: {', '.join(region.not_measured)}.")
     prefs = dict(brand=brand, area=area, weights=weights, min_brand_m=gate)
     return dict(provider=provider, prefs=prefs, rerank=rerank, brands=brands)
 
@@ -92,7 +124,7 @@ def render_sidebar(toolbox: Toolbox) -> dict:
 def render_header(toolbox: Toolbox, provider: str) -> None:
     engine = toolbox.engine
     st.markdown(
-        '<h1 class="atlas">📍 Atlas — site-selection agent</h1><div class="sub">Ask about any area of Mexico City. '
+        f'<h1 class="atlas">📍 Atlas — site-selection agent</h1><div class="sub">Ask about any area of {toolbox.region.name}. '
         "Every number comes from a tool: learned brand DNA, Huff capture & cannibalisation, robustness checks.</div>",
         unsafe_allow_html=True,
     )
@@ -132,15 +164,17 @@ def render_chat(agent: Agent, prefs: dict) -> None:
 
 
 def render_examples(agent: Agent, prefs: dict) -> None:
-    brand, area = prefs["brand"], prefs["area"]
+    brand, area, region = prefs["brand"], prefs["area"], agent.region
+    lat, lon = region.example_point
     examples = [
         f"Where should {brand} open its next 5 stores in {area}?",
         f"What drives {brand} locations?",
         f"Tell me about {area}",
-        f"Find white space for {brand} in Benito Juárez",
-        f"What if a competitor opens at 19.4326,-99.1332 for {brand}?",
+        f"Find white space for {brand} in {region.example_district}",
+        f"What if a competitor opens at {lat},{lon} for {brand}?",
         f"How many coffee shops are in {area}?",
-        "Chart the business mix in Roma Norte",
+        f"Chart the business mix in {region.example_neighbourhood}",
+        *(USE_CASE_EXAMPLES if agent.toolbox.engine.suitability else []),
     ]
     st.markdown("**Try:**")
     for index, example in enumerate(examples):
@@ -201,7 +235,10 @@ def render_report() -> None:
         return
     file_name = f"site_report_{ranking['brand']}_{dt.date.today()}.html"
     st.download_button(
-        "Download site report (HTML)", site_report_html(ranking, st.session_state.chart), file_name=file_name, mime="text/html"
+        "Download site report (HTML)",
+        site_report_html(ranking, st.session_state.chart, load_region(st.session_state.region)),
+        file_name=file_name,
+        mime="text/html",
     )
 
 

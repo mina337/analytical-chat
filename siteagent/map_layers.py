@@ -15,6 +15,15 @@ COMPETITOR_COLOR = [220, 90, 60, 150]
 AFFECTED_COLOR = [200, 60, 60, 220]
 REFERENCE_COLOR = [250, 180, 0, 255]
 QUERY_COLOR = [120, 60, 200, 200]
+INFRASTRUCTURE_STYLE = {
+    "substation": ("Substations ≥138 kV", [250, 170, 0, 230], 140),
+    "data_center": ("Data centers", [40, 90, 200, 230], 160),
+    "exchange": ("Internet exchange facilities", [150, 50, 190, 230], 200),
+    "interchange": ("Freeway exits", [110, 110, 110, 200], 90),
+    "intermodal": ("Rail intermodal terminals", [200, 60, 60, 240], 400),
+    "airport": ("Commercial airports", [30, 150, 150, 240], 400),
+}
+INFRASTRUCTURE_MARGIN_DEGREES = 0.05
 BRAND_MARGIN_LAT, BRAND_MARGIN_LON = 0.01, 0.011
 COMPETITOR_MARGIN_LAT, COMPETITOR_MARGIN_LON = 0.006, 0.007
 
@@ -43,8 +52,30 @@ def competitor_layer(competitors: pd.DataFrame, area: Area) -> dict:
 
 
 def candidate_layer(candidates: pd.DataFrame) -> dict:
-    data = candidates.assign(hex=candidates.h10)[["hex", "score", "gate", "colonia"]].to_dict("records")
+    data = candidates.assign(hex=candidates.h10)[["hex", "score", "gate", "neighbourhood"]].to_dict("records")
     return dict(type="h3", name="Candidate score", data=data, value="score")
+
+
+def site_score_layer(sites: pd.DataFrame, limit: int) -> dict:
+    """Site-grid hexagons that pass the gates, coloured by score (the best `limit` of them)."""
+    shown = sites[sites.passes_gates].nlargest(limit, "score")
+    labels = shown.city.where(shown.city != "", "unincorporated") + ", " + shown.county.astype(str)
+    data = shown.assign(hex=shown.h8, score=shown.score.round(1), gate="", neighbourhood=labels)[["hex", "score", "gate", "neighbourhood"]]
+    return dict(type="h3", name="Site score", data=data.to_dict("records"), value="score")
+
+
+def infrastructure_layer(points: pd.DataFrame, kind: str, around: pd.DataFrame) -> dict:
+    """Infrastructure points of one kind within a margin of the given sites."""
+    name, color, radius = INFRASTRUCTURE_STYLE.get(kind, (kind, QUERY_COLOR, 120))
+    if kind == "substation":
+        points = points[points.kv >= 138]
+    margin = INFRASTRUCTURE_MARGIN_DEGREES
+    near = points[
+        points.lat.between(around.lat.min() - margin, around.lat.max() + margin)
+        & points.lon.between(around.lon.min() - margin, around.lon.max() + margin)
+    ]
+    labels = [f"{label or kind}{f' ({kv:.0f} kV)' if kv else ''}" for label, kv in zip(near.name, near.kv)]
+    return points_layer(name, near[["lat", "lon"]].assign(label=labels).to_dict("records"), color, radius)
 
 
 def picks_layer(name: str, picks: list[dict]) -> dict:

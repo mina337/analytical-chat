@@ -1,0 +1,35 @@
+# Golden questions for the data chat (nao-style: question + reference SQL).
+# Offline, `make eval-datachat` checks that every reference query runs; with an LLM it also checks that the
+# agent's answer or dashboard contains the reference value (within 1%).
+
+[[case]]
+question = "How many businesses are registered in Mexico City?"
+sql = "select count(*) from businesses"
+
+[[case]]
+question = "Which alcaldía has the most businesses?"
+sql = "select alcaldia from businesses group by 1 order by count(*) desc limit 1"
+
+[[case]]
+question = "How many Starbucks stores are there?"
+sql = "select count(*) from businesses where brand = 'Starbucks'"
+
+[[case]]
+question = "How many people live in Mexico City according to the 2020 census?"
+sql = "select sum(pobtot) from blocks"
+
+[[case]]
+question = "What is the average years of schooling in Coyoacán?"
+sql = "select round(sum(graproes * p_15ymas) / sum(p_15ymas), 1) from blocks where nom_mun = 'Coyoacán'"
+
+[[case]]
+question = "How many coffee shops are in postal code 06700?"
+sql = "select count(*) from businesses where coffee and cp = '06700'"
+
+[[case]]
+question = "Which brand has the most stores?"
+sql = "select brand from businesses where brand is not null group by 1 order by count(*) desc limit 1"
+
+[[case]]
+question = "What share of households in Benito Juárez have a car? Give a percentage."
+sql = "select round(100 * sum(vph_autom) / sum(vivpar_hab), 1) from blocks where nom_mun = 'Benito Juárez' and vivpar_hab is not null and vph_autom is not null"

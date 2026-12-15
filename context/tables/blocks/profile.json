@@ -1,0 +1,294 @@
+{
+ "table": "blocks",
+ "rows": 66364,
+ "description": "2020 census (INEGI Censo de Población y Vivienda) by city block (manzana): residents and household indicators.",
+ "hints": [
+  "Average schooling for an area = sum(graproes * p_15ymas) / sum(p_15ymas), never avg(graproes).",
+  "Shares of households = sum(vph_*) / sum(vivpar_hab) over blocks where both are NOT NULL (INEGI suppresses small blocks).",
+  "The census suppresses values for very small blocks (NULL); say so when a share depends on it.",
+  "vph_* counts use a slightly wider dwelling base than vivpar_hab, so a share near 100% can exceed it: cap at 100% and call it 'about all'."
+ ],
+ "columns": [
+  {
+   "name": "nom_mun",
+   "type": "VARCHAR",
+   "description": "borough (alcaldía) name; same spelling as businesses.alcaldia",
+   "null_share": 0,
+   "distinct": 15,
+   "top_values": [
+    [
+     "Iztapalapa",
+     15091
+    ],
+    [
+     "Gustavo A. Madero",
+     8690
+    ],
+    [
+     "Álvaro Obregón",
+     5338
+    ],
+    [
+     "Tlalpan",
+     5059
+    ],
+    [
+     "Coyoacán",
+     4815
+    ]
+   ]
+  },
+  {
+   "name": "ageb",
+   "type": "VARCHAR",
+   "description": "census tract code (AGEB)",
+   "null_share": 0,
+   "distinct": 1951,
+   "top_values": [
+    [
+     "2051",
+     124
+    ],
+    [
+     "1699",
+     112
+    ],
+    [
+     "0128",
+     106
+    ],
+    [
+     "2441",
+     102
+    ],
+    [
+     "1164",
+     100
+    ]
+   ]
+  },
+  {
+   "name": "mza",
+   "type": "VARCHAR",
+   "description": "block number within the AGEB",
+   "null_share": 0,
+   "distinct": 137,
+   "top_values": [
+    [
+     "001",
+     2293
+    ],
+    [
+     "002",
+     2176
+    ],
+    [
+     "004",
+     2142
+    ],
+    [
+     "003",
+     2140
+    ],
+    [
+     "005",
+     2120
+    ]
+   ]
+  },
+  {
+   "name": "lat",
+   "type": "DOUBLE",
+   "description": "block centroid latitude",
+   "null_share": 0,
+   "distinct": 46267,
+   "range": [
+    19.130458426666667,
+    19.57943441666667
+   ]
+  },
+  {
+   "name": "lon",
+   "type": "DOUBLE",
+   "description": "block centroid longitude",
+   "null_share": 0,
+   "distinct": 46370,
+   "range": [
+    -99.34115327,
+    -98.94784128
+   ]
+  },
+  {
+   "name": "pobtot",
+   "type": "BIGINT",
+   "description": "residents",
+   "null_share": 0,
+   "distinct": 1310,
+   "range": [
+    0,
+    10484
+   ]
+  },
+  {
+   "name": "p_15ymas",
+   "type": "DOUBLE",
+   "description": "residents aged 15+",
+   "null_share": 0.025,
+   "distinct": 1122,
+   "range": [
+    -0.0,
+    9686.0
+   ]
+  },
+  {
+   "name": "graproes",
+   "type": "DOUBLE",
+   "description": "average years of schooling of residents 15+",
+   "null_share": 0.025,
+   "distinct": 1106,
+   "range": [
+    -0.0,
+    18.79
+   ]
+  },
+  {
+   "name": "vivpar_hab",
+   "type": "DOUBLE",
+   "description": "occupied private dwellings (households)",
+   "null_share": 0.029,
+   "distinct": 500,
+   "range": [
+    -0.0,
+    1211.0
+   ]
+  },
+  {
+   "name": "vph_autom",
+   "type": "DOUBLE",
+   "description": "households with a car",
+   "null_share": 0.084,
+   "distinct": 361,
+   "range": [
+    -0.0,
+    2011.0
+   ]
+  },
+  {
+   "name": "vph_inter",
+   "type": "DOUBLE",
+   "description": "households with internet",
+   "null_share": 0.042,
+   "distinct": 471,
+   "range": [
+    -0.0,
+    2586.0
+   ]
+  },
+  {
+   "name": "pea",
+   "type": "DOUBLE",
+   "description": "economically active population",
+   "null_share": 0.026,
+   "distinct": 856,
+   "range": [
+    -0.0,
+    5870.0
+   ]
+  },
+  {
+   "name": "pocupada",
+   "type": "DOUBLE",
+   "description": "employed residents",
+   "null_share": 0.026,
+   "distinct": 853,
+   "range": [
+    -0.0,
+    5698.0
+   ]
+  },
+  {
+   "name": "p_18a24",
+   "type": "DOUBLE",
+   "description": "residents aged 18–24",
+   "null_share": 0.109,
+   "distinct": 242,
+   "range": [
+    -0.0,
+    1043.0
+   ]
+  },
+  {
+   "name": "pob65_mas",
+   "type": "DOUBLE",
+   "description": "residents aged 65+",
+   "null_share": 0.111,
+   "distinct": 224,
+   "range": [
+    -0.0,
+    1156.0
+   ]
+  }
+ ],
+ "sample": [
+  {
+   "mun": "002",
+   "nom_mun": "Azcapotzalco",
+   "ageb": "0858",
+   "mza": "042",
+   "lat": 19.461553637242798,
+   "lon": -99.16296780074073,
+   "geo": "ageb",
+   "pobtot": 38,
+   "p_15ymas": 30.0,
+   "graproes": 11.73,
+   "vivpar_hab": 12.0,
+   "vph_autom": 4.0,
+   "vph_inter": 9.0,
+   "pea": 21.0,
+   "pocupada": 18.0,
+   "p_18a24": 3.0,
+   "pob65_mas": 5.0,
+   "h10": "8a4995b8199ffff"
+  },
+  {
+   "mun": "005",
+   "nom_mun": "Gustavo A. Madero",
+   "ageb": "0050",
+   "mza": "018",
+   "lat": 19.55563410089552,
+   "lon": -99.1322579186567,
+   "geo": "block",
+   "pobtot": 417,
+   "p_15ymas": 330.0,
+   "graproes": 10.36,
+   "vivpar_hab": 124.0,
+   "vph_autom": 43.0,
+   "vph_inter": 85.0,
+   "pea": 208.0,
+   "pocupada": 208.0,
+   "p_18a24": 55.0,
+   "pob65_mas": 42.0,
+   "h10": "8a4995aa6387fff"
+  },
+  {
+   "mun": "005",
+   "nom_mun": "Gustavo A. Madero",
+   "ageb": "1171",
+   "mza": "024",
+   "lat": 19.493635912,
+   "lon": -99.0921126685,
+   "geo": "block",
+   "pobtot": 129,
+   "p_15ymas": 101.0,
+   "graproes": 10.43,
+   "vivpar_hab": 39.0,
+   "vph_autom": 9.0,
+   "vph_inter": 22.0,
+   "pea": 68.0,
+   "pocupada": 68.0,
+   "p_18a24": 13.0,
+   "pob65_mas": 6.0,
+   "h10": "8a4995b9ec6ffff"
+  }
+ ]
+}

@@ -1,0 +1,172 @@
+{
+ "table": "osm_pois",
+ "rows": 1895,
+ "description": "OpenStreetMap points of interest, historic centre (06000) only.",
+ "hints": [],
+ "columns": [
+  {
+   "name": "id",
+   "type": "VARCHAR",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1896,
+   "top_values": [
+    [
+     "node/555081970",
+     1
+    ],
+    [
+     "node/603127095",
+     1
+    ],
+    [
+     "node/1576952054",
+     1
+    ],
+    [
+     "node/1677195610",
+     1
+    ],
+    [
+     "node/1677215786",
+     1
+    ]
+   ]
+  },
+  {
+   "name": "lat",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1817,
+   "range": [
+    19.4220518,
+    19.4420566
+   ]
+  },
+  {
+   "name": "lon",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1962,
+   "range": [
+    -99.143692,
+    -99.1217985
+   ]
+  },
+  {
+   "name": "key",
+   "type": "VARCHAR",
+   "description": "OSM tag, e.g. amenity=restaurant, tourism=hotel",
+   "null_share": 0,
+   "distinct": 145,
+   "top_values": [
+    [
+     "amenity=restaurant",
+     193
+    ],
+    [
+     "amenity=parking",
+     142
+    ],
+    [
+     "amenity=bench",
+     95
+    ],
+    [
+     "amenity=fast_food",
+     84
+    ],
+    [
+     "shop=convenience",
+     67
+    ]
+   ]
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR",
+   "description": "POI name",
+   "null_share": 0,
+   "distinct": 1096,
+   "top_values": [
+    [
+     "",
+     557
+    ],
+    [
+     "Oxxo",
+     19
+    ],
+    [
+     "Salto del Agua",
+     12
+    ],
+    [
+     "7-Eleven",
+     11
+    ],
+    [
+     "Pino Suárez",
+     7
+    ]
+   ]
+  },
+  {
+   "name": "brand",
+   "type": "VARCHAR",
+   "description": "brand tag when present",
+   "null_share": 0,
+   "distinct": 79,
+   "top_values": [
+    [
+     "",
+     1701
+    ],
+    [
+     "Ecobici",
+     23
+    ],
+    [
+     "Oxxo",
+     18
+    ],
+    [
+     "7-Eleven",
+     11
+    ],
+    [
+     "Banco Santander",
+     5
+    ]
+   ]
+  }
+ ],
+ "sample": [
+  {
+   "id": "node/5509017313",
+   "lat": 19.4273767,
+   "lon": -99.1336374,
+   "key": "shop=stationery",
+   "name": "Papeleria SEP",
+   "brand": ""
+  },
+  {
+   "id": "node/13076849600",
+   "lat": 19.4351439,
+   "lon": -99.1328504,
+   "key": "tourism=hotel",
+   "name": "Circulo Mexicano",
+   "brand": ""
+  },
+  {
+   "id": "way/1427423719",
+   "lat": 19.4246387,
+   "lon": -99.1393154,
+   "key": "amenity=place_of_worship",
+   "name": "San Salvador el Seco",
+   "brand": ""
+  }
+ ]
+}

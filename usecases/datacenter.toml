@@ -1,0 +1,78 @@
+# Data center: a building full of servers. It wins on high-voltage power close by, joining an existing data-center
+# and network ecosystem (fibre and interconnection follow it), and low natural-hazard exposure.
+
+name = "Data center"
+short_name = "data center"
+summary = "Colocation / enterprise data center: high-voltage power close by, existing data-center ecosystem (fibre proxy), low hazard exposure, out of flood zones."
+spacing_km = 5
+aliases = ["data center", "data centre", "datacenter", "datacentre", "colocation", "colo", "hyperscale", "server farm"]
+pattern = "datacenter"
+landmarks = ["substation", "data_center", "exchange"]
+not_measured = ["available grid capacity and ERCOT interconnection queue", "fibre routes and carriers (existing data centers stand in)", "land price and parcel size", "water supply for cooling", "electricity price and tax incentives"]
+
+[[criteria]]
+key = "power_access"
+label = "Substation (≥138 kV) nearby"
+feature = "km_to_substation"
+direction = "near"
+scale_km = 2.0
+weight = 25
+
+[[criteria]]
+key = "transmission"
+label = "High-voltage line (≥138 kV) nearby"
+feature = "km_to_transmission"
+direction = "near"
+scale_km = 1.0
+weight = 10
+
+[[criteria]]
+key = "ecosystem"
+label = "Data centers within 15 km (fibre and ecosystem proxy)"
+feature = "data_centers_15km"
+direction = "higher"
+weight = 20
+
+[[criteria]]
+key = "interconnection"
+label = "Internet exchange facility nearby (latency)"
+feature = "km_to_exchange"
+direction = "near"
+scale_km = 20.0
+weight = 10
+
+[[criteria]]
+key = "low_storm_risk"
+label = "Low tornado, hail and wind frequency (FEMA NRI)"
+feature = "storm_frequency"
+direction = "lower"
+weight = 10
+
+[[criteria]]
+key = "industrial_land"
+label = "Industrial land in the hexagon"
+feature = "industrial_share"
+direction = "higher"
+weight = 10
+
+[[criteria]]
+key = "market_fit"
+label = "Looks like where data centers already are (learned)"
+feature = "market_fit"
+direction = "higher"
+weight = 15
+
+[[gates]]
+feature = "flood_share"
+max = 0.05
+label = "essentially out of the 1%-annual-chance flood zone (at most 5% of the hexagon)"
+
+[[gates]]
+feature = "km_to_substation"
+max = 5
+label = "within 5 km of a substation of 138 kV or more"
+
+[[gates]]
+feature = "residents_per_km2"
+max = 3000
+label = "not inside a dense residential neighbourhood (under 3,000 residents/km²)"

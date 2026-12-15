@@ -1,0 +1,541 @@
+{
+ "table": "businesses",
+ "rows": 462729,
+ "description": "One row per registered establishment in CDMX (INEGI DENUE, May 2026).",
+ "hints": [
+  "cp is a 5-digit zero-padded postal code string, e.g. '06000'.",
+  "Names and activities are in Spanish and upper case; match with ILIKE '%...%'.",
+  "workers is the midpoint of DENUE's employee band (3 = 0–5 people … 300 = 251+); sum it for 'daytime workers'.",
+  "brand is NULL for independents; only 24 national chains are tagged.",
+  "alcaldia values carry accents: 'Coyoacán', 'Benito Juárez', 'Álvaro Obregón'."
+ ],
+ "columns": [
+  {
+   "name": "id",
+   "type": "VARCHAR",
+   "description": "DENUE establishment id",
+   "null_share": 0,
+   "distinct": 453993,
+   "top_values": [
+    [
+     "12299604",
+     1
+    ],
+    [
+     "11845788",
+     1
+    ],
+    [
+     "11845785",
+     1
+    ],
+    [
+     "11845786",
+     1
+    ],
+    [
+     "11845789",
+     1
+    ]
+   ]
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR",
+   "description": "establishment name (Spanish, upper case)",
+   "null_share": 0,
+   "distinct": 322904,
+   "top_values": [
+    [
+     "CONSULTORIO DENTAL",
+     1917
+    ],
+    [
+     "CONSULTORIO DENTAL SIN NOMBRE",
+     1016
+    ],
+    [
+     "CONSULTORIO MEDICO",
+     943
+    ],
+    [
+     "PAPELERIA SIN NOMBRE",
+     695
+    ],
+    [
+     "POLLERIA SIN NOMBRE",
+     643
+    ]
+   ]
+  },
+  {
+   "name": "code",
+   "type": "VARCHAR",
+   "description": "SCIAN 6-digit activity code",
+   "null_share": 0,
+   "distinct": 1001,
+   "top_values": [
+    [
+     "461110",
+     38996
+    ],
+    [
+     "812110",
+     23535
+    ],
+    [
+     "461130",
+     13165
+    ],
+    [
+     "465311",
+     12213
+    ],
+    [
+     "463211",
+     11654
+    ]
+   ]
+  },
+  {
+   "name": "activity",
+   "type": "VARCHAR",
+   "description": "activity description (Spanish), e.g. 'Comercio al por menor en tiendas de abarrotes'",
+   "null_share": 0,
+   "distinct": 927,
+   "top_values": [
+    [
+     "Comercio al por menor en tiendas de abarrotes, ultramarinos ",
+     38996
+    ],
+    [
+     "Salones y clínicas de belleza y peluquerías",
+     23535
+    ],
+    [
+     "Comercio al por menor de frutas y verduras frescas",
+     13165
+    ],
+    [
+     "Comercio al por menor de artículos de papelería",
+     12213
+    ],
+    [
+     "Comercio al por menor de ropa, excepto de bebé y lencería",
+     11654
+    ]
+   ]
+  },
+  {
+   "name": "street",
+   "type": "VARCHAR",
+   "description": "street name",
+   "null_share": 0.0,
+   "distinct": 18782,
+   "top_values": [
+    [
+     "NINGUNO",
+     8122
+    ],
+    [
+     "GENERAL ANAYA",
+     3048
+    ],
+    [
+     "INSURGENTES SUR",
+     2661
+    ],
+    [
+     "CENTRAL LAZARO CARDENAS",
+     2652
+    ],
+    [
+     "MANZANA O EDIFICACION CONTIGUA",
+     2566
+    ]
+   ]
+  },
+  {
+   "name": "colonia",
+   "type": "VARCHAR",
+   "description": "neighbourhood (colonia)",
+   "null_share": 0.0,
+   "distinct": 3251,
+   "top_values": [
+    [
+     "CENTRO",
+     29003
+    ],
+    [
+     "CENTRAL DE ABASTO",
+     8025
+    ],
+    [
+     "ZONA CENTRO",
+     6906
+    ],
+    [
+     "MORELOS",
+     5331
+    ],
+    [
+     "AGRÍCOLA ORIENTAL",
+     4447
+    ]
+   ]
+  },
+  {
+   "name": "center_type",
+   "type": "VARCHAR",
+   "description": "type of shopping centre or market the business sits in; NULL when on the street",
+   "null_share": 0.779,
+   "distinct": 19,
+   "top_values": [
+    [
+     "MERCADO PUBLICO",
+     53092
+    ],
+    [
+     "CENTRO Y PLAZA COMERCIAL",
+     18903
+    ],
+    [
+     "EDIFICIO COMERCIAL Y DE SERVICIOS",
+     14753
+    ],
+    [
+     "CENTRAL DE ABASTO",
+     6919
+    ],
+    [
+     "PASAJE Y ANDADOR COMERCIAL",
+     3301
+    ]
+   ]
+  },
+  {
+   "name": "center_name",
+   "type": "VARCHAR",
+   "description": "name of that shopping centre or market",
+   "null_share": 0.778,
+   "distinct": 3804,
+   "top_values": [
+    [
+     "CENTRAL DE ABASTOS CDMX",
+     3193
+    ],
+    [
+     "SIN NOMBRE",
+     2772
+    ],
+    [
+     "MERCADO MERCED NAVE MAYOR",
+     1917
+    ],
+    [
+     "MERCADO JAMAICA VIVE",
+     841
+    ],
+    [
+     "HORTALIZAS Y SUBASTA",
+     756
+    ]
+   ]
+  },
+  {
+   "name": "alcaldia",
+   "type": "VARCHAR",
+   "description": "borough (one of 16 alcaldías)",
+   "null_share": 0,
+   "distinct": 15,
+   "top_values": [
+    [
+     "Iztapalapa",
+     88580
+    ],
+    [
+     "Cuauhtémoc",
+     67534
+    ],
+    [
+     "Gustavo A. Madero",
+     50927
+    ],
+    [
+     "Venustiano Carranza",
+     30733
+    ],
+    [
+     "Tlalpan",
+     26643
+    ]
+   ]
+  },
+  {
+   "name": "unit_type",
+   "type": "VARCHAR",
+   "description": "premises type: Fijo = fixed premises, Semifijo = semi-fixed stall",
+   "null_share": 0,
+   "distinct": 2,
+   "top_values": [
+    [
+     "Fijo",
+     442143
+    ],
+    [
+     "Semifijo",
+     20586
+    ]
+   ]
+  },
+  {
+   "name": "lat",
+   "type": "DOUBLE",
+   "description": "latitude",
+   "null_share": 0,
+   "distinct": 324547,
+   "range": [
+    19.11483732,
+    19.5798737
+   ]
+  },
+  {
+   "name": "lon",
+   "type": "DOUBLE",
+   "description": "longitude",
+   "null_share": 0,
+   "distinct": 329809,
+   "range": [
+    -99.35439456,
+    -98.94522793
+   ]
+  },
+  {
+   "name": "cp",
+   "type": "VARCHAR",
+   "description": "postal code",
+   "null_share": 0,
+   "distinct": 1749,
+   "top_values": [
+    [
+     "06000",
+     10771
+    ],
+    [
+     "09040",
+     7754
+    ],
+    [
+     "09700",
+     6301
+    ],
+    [
+     "06010",
+     4983
+    ],
+    [
+     "15810",
+     4919
+    ]
+   ]
+  },
+  {
+   "name": "workers",
+   "type": "SMALLINT",
+   "description": "employees (band midpoint)",
+   "null_share": 0,
+   "distinct": 7,
+   "range": [
+    3,
+    300
+   ]
+  },
+  {
+   "name": "year",
+   "type": "SMALLINT",
+   "description": "year the establishment was registered in DENUE (2010–2026)",
+   "null_share": 0,
+   "distinct": 16,
+   "range": [
+    2010,
+    2026
+   ]
+  },
+  {
+   "name": "category",
+   "type": "VARCHAR",
+   "description": "broad category: retail, food_retail, food, office, health, cafe, school, grocery_big, fitness_leisure, culture, bar, hotel, higher_ed, other",
+   "null_share": 0,
+   "distinct": 14,
+   "top_values": [
+    [
+     "other",
+     126931
+    ],
+    [
+     "retail",
+     118773
+    ],
+    [
+     "food_retail",
+     90099
+    ],
+    [
+     "food",
+     45893
+    ],
+    [
+     "office",
+     31579
+    ]
+   ]
+  },
+  {
+   "name": "brand",
+   "type": "VARCHAR",
+   "description": "national chain brand (Starbucks, Oxxo, 7-Eleven, …) or NULL",
+   "null_share": 0.992,
+   "distinct": 21,
+   "top_values": [
+    [
+     "Oxxo",
+     1495
+    ],
+    [
+     "Farmacias Similares",
+     398
+    ],
+    [
+     "7-Eleven",
+     347
+    ],
+    [
+     "Starbucks",
+     258
+    ],
+    [
+     "Circle K",
+     201
+    ]
+   ]
+  },
+  {
+   "name": "coffee",
+   "type": "BOOLEAN",
+   "description": "true for coffee shops",
+   "null_share": 0,
+   "distinct": 2,
+   "top_values": [
+    [
+     "False",
+     459095
+    ],
+    [
+     "True",
+     3634
+    ]
+   ]
+  },
+  {
+   "name": "transit",
+   "type": "VARCHAR",
+   "description": "brt / metro / trolley_lightrail for transit operator sites, empty otherwise",
+   "null_share": 0.999,
+   "distinct": 3,
+   "top_values": [
+    [
+     "metro",
+     376
+    ],
+    [
+     "trolley_lightrail",
+     69
+    ],
+    [
+     "brt",
+     9
+    ]
+   ]
+  }
+ ],
+ "sample": [
+  {
+   "id": "8338308",
+   "name": "MOLINO XOCONGO",
+   "code": "311830",
+   "activity": "Elaboración de tortillas de maíz y molienda de nixtamal",
+   "street": "CALLEJON AGUSTIN DELGADO",
+   "colonia": "TRÁNSITO",
+   "center_type": null,
+   "center_name": null,
+   "mun": "015",
+   "alcaldia": "Cuauhtémoc",
+   "ageb": "106A",
+   "mza": "004",
+   "unit_type": "Fijo",
+   "lat": 19.4203181,
+   "lon": -99.13214332,
+   "cp": "06820",
+   "workers": 3,
+   "year": 2019,
+   "category": "other",
+   "brand": null,
+   "coffee": false,
+   "transit": null,
+   "h9": "894995bb1abffff",
+   "h10": "8a4995bb1a8ffff"
+  },
+  {
+   "id": "9380881",
+   "name": "PAPAS LA ESQUINITA DEL SABOR",
+   "code": "311910",
+   "activity": "Elaboración de botanas",
+   "street": "DEL VERGEL",
+   "colonia": "LAS PEÑAS",
+   "center_type": null,
+   "center_name": null,
+   "mun": "007",
+   "alcaldia": "Iztapalapa",
+   "ageb": "4039",
+   "mza": "007",
+   "unit_type": "Fijo",
+   "lat": 19.33515718,
+   "lon": -99.05537182,
+   "cp": "09750",
+   "workers": 3,
+   "year": 2021,
+   "category": "other",
+   "brand": null,
+   "coffee": false,
+   "transit": null,
+   "h9": "8949958eebbffff",
+   "h10": "8a49958eebb7fff"
+  },
+  {
+   "id": "11093829",
+   "name": "PURIFICADORA AGUA SIFON",
+   "code": "312112",
+   "activity": "Purificación y embotellado de agua",
+   "street": "PLAYA GRANDE",
+   "colonia": "LA POLVORILLA",
+   "center_type": null,
+   "center_name": null,
+   "mun": "007",
+   "alcaldia": "Iztapalapa",
+   "ageb": "5380",
+   "mza": "003",
+   "unit_type": "Fijo",
+   "lat": 19.3157847,
+   "lon": -99.04687736,
+   "cp": "09750",
+   "workers": 3,
+   "year": 2024,
+   "category": "other",
+   "brand": null,
+   "coffee": false,
+   "transit": null,
+   "h9": "8949958e157ffff",
+   "h10": "8a49958e154ffff"
+  }
+ ]
+}

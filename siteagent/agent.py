@@ -6,14 +6,12 @@ from __future__ import annotations
 import datetime as dt
 import json
 from collections.abc import Iterator
-from pathlib import Path
 
 from .config import DEFAULT_MODELS, LLMConfig, load_llm_config
 from .planner import OfflinePlanner
-from .tool_specs import TOOL_SPECS
+from .tool_specs import tool_specs
 from .tools import Toolbox
 
-RULES = (Path(__file__).resolve().parent.parent / "RULES.md").read_text()
 MAX_STEPS = 8
 MAX_TOOL_RESULT_CHARS = 15000
 STEP_LIMIT_ANSWER = "I hit the step limit; here is what the tools returned above."
@@ -32,6 +30,8 @@ class Agent:
         self.model = self.config.model or DEFAULT_MODELS[self.provider]
         self.toolbox = toolbox or Toolbox()
         self.planner = OfflinePlanner(self.toolbox)
+        self.region = self.toolbox.region
+        self.tools = tool_specs(self.region)
 
     def run(self, question: str, history: list | None = None, prefs: dict | None = None) -> Iterator[dict]:
         """`prefs` carries the UI controls: weights, min_brand_m, brand and area."""
@@ -52,7 +52,7 @@ class Agent:
         messages.append({"role": "user", "content": question})
         for _ in range(MAX_STEPS):
             response = client.messages.create(
-                model=self.model, max_tokens=2500, system=system_prompt(), tools=TOOL_SPECS, messages=messages
+                model=self.model, max_tokens=2500, system=self.system_prompt(), tools=self.tools, messages=messages
             )
             messages.append({"role": "assistant", "content": response.content})
             tool_uses = [block for block in response.content if block.type == "tool_use"]
@@ -70,9 +70,11 @@ class Agent:
         from openai import OpenAI
 
         client = OpenAI(api_key=self.config.api_key, base_url=self.config.base_url)
-        messages = [{"role": "system", "content": system_prompt()}, *_text_turns(history), {"role": "user", "content": question}]
+        messages = [{"role": "system", "content": self.system_prompt()}, *_text_turns(history), {"role": "user", "content": question}]
         for _ in range(MAX_STEPS):
-            message = client.chat.completions.create(model=self.model, messages=messages, tools=_openai_tools()).choices[0].message
+            message = (
+                client.chat.completions.create(model=self.model, messages=messages, tools=_openai_tools(self.tools)).choices[0].message
+            )
             messages.append(message.model_dump(exclude_none=True))
             if not message.tool_calls:
                 yield {"type": "answer", "text": message.content or ""}
@@ -83,15 +85,15 @@ class Agent:
                 messages.append({"role": "tool", "tool_call_id": tool_call.id, "content": _serialize(result.data)})
         yield {"type": "answer", "text": STEP_LIMIT_ANSWER}
 
+    def system_prompt(self) -> str:
+        rules = self.region.rules_file.read_text()
+        return f"{rules}\n\nToday is {dt.date.today().isoformat()}. Answer in the user's language."
+
     def _execute(self, name: str, arguments: dict):
         yield {"type": "tool_call", "name": name, "args": arguments}
         result = self.toolbox.call(name, arguments)
         yield {"type": "tool_result", "name": name, "result": result}
         return result
-
-
-def system_prompt() -> str:
-    return f"{RULES}\n\nToday is {dt.date.today().isoformat()}. Answer in the user's language."
 
 
 def _with_settings(question: str, prefs: dict | None) -> str:
@@ -104,10 +106,10 @@ def _text_turns(history: list) -> list[dict]:
     return [turn for turn in history if isinstance(turn.get("content"), str)]
 
 
-def _openai_tools() -> list[dict]:
+def _openai_tools(specs: list[dict]) -> list[dict]:
     return [
         {"type": "function", "function": {"name": spec["name"], "description": spec["description"], "parameters": spec["input_schema"]}}
-        for spec in TOOL_SPECS
+        for spec in specs
     ]
 
 

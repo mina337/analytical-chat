@@ -8,6 +8,39 @@ api_key = ""
 # Only for OpenAI-compatible providers, e.g. "https://generativelanguage.googleapis.com/v1beta/openai/"
 base_url = ""
 
+[region]
+# Regions are files in regions/<key>.toml. The app shows a Region switch; ?region=<key> in the link opens one directly.
+default = "cdmx"
+available = ["cdmx"]
+
 [app]
 # When set, visitors must enter this passcode before using the app (recommended for any public link).
 passcode = ""
+
+[data]
+# The data chat (datachat_app.py) works over any folder of Parquet / CSV / JSON files: each file becomes a table.
+dir = "data/store"
+# Optional context: table and column meanings + hints (semantic) and the agent's rules. Paths are relative to the project.
+semantic = "context/semantic.toml"
+rules = "context/RULES.md"
+name = "CDMX business & census data"
+
+[maps]
+# Live maps for the data chat. Without api_key, maps still draw on free Carto tiles and the agent can only make
+# straight-line zones; with a key it can also geocode, compute travel-time isochrones, directions and travel-time matrices.
+# google = Google Maps Platform (enable Geocoding, Directions, Distance Matrix and Isochrones APIs on the key; the key must
+# allow server-side calls, i.e. no HTTP-referrer restriction). nextbillion = NextBillion.ai.
+provider = "google"
+api_key = ""
+# Basemap: a Plotly style name (keyless: "carto-positron", "carto-voyager", "carto-darkmatter", "open-street-map"),
+# a MapLibre style URL or an XYZ raster tile URL. {key} is replaced by basemap_key (or api_key), e.g.
+#   "https://api.nextbillion.io/maps/streets/style.json?key={key}"
+#   "https://api.maptiler.com/maps/streets-v2/style.json?key={key}"
+#   "https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key={key}"
+basemap = "carto-positron"
+basemap_key = ""
+# Downloaded pages fall back to the keyless basemap so your key is never shared; set true only for a domain-restricted key.
+key_in_shared_pages = false
+# Geocoding bias: the country code as the provider expects it (Google: "MX", NextBillion: "MEX") and a "lat,lon" focus point.
+country = "MX"
+near = "19.4326,-99.1332"

@@ -1,0 +1,600 @@
+{
+ "table": "micro",
+ "rows": 33959,
+ "description": "Pre-aggregated grid of ~100 m hexagons (H3 res 10) combining businesses and census per cell; good for density and mix questions.",
+ "hints": [
+  "Average schooling for an area = sum(school_x) / sum(p_15ymas).",
+  "Counts are per hexagon; sum them by alcaldia, colonia or cp."
+ ],
+ "columns": [
+  {
+   "name": "units",
+   "type": "FLOAT",
+   "description": "businesses in the cell",
+   "null_share": 0,
+   "distinct": 294,
+   "range": [
+    -0.0,
+    2320.0
+   ]
+  },
+  {
+   "name": "workers",
+   "type": "FLOAT",
+   "description": "daytime workers in the cell",
+   "null_share": 0,
+   "distinct": 1219,
+   "range": [
+    -0.0,
+    12013.0
+   ]
+  },
+  {
+   "name": "office_workers",
+   "type": "FLOAT",
+   "description": "workers in office-type businesses",
+   "null_share": 0,
+   "distinct": 613,
+   "range": [
+    -0.0,
+    5025.0
+   ]
+  },
+  {
+   "name": "coffee",
+   "type": "FLOAT",
+   "description": "coffee shops",
+   "null_share": 0,
+   "distinct": 10,
+   "range": [
+    -0.0,
+    14.0
+   ]
+  },
+  {
+   "name": "chain_coffee",
+   "type": "FLOAT",
+   "description": "chain coffee shops",
+   "null_share": 0,
+   "distinct": 8,
+   "range": [
+    -0.0,
+    10.0
+   ]
+  },
+  {
+   "name": "mall_units",
+   "type": "FLOAT",
+   "description": "businesses inside shopping centres",
+   "null_share": 0,
+   "distinct": 140,
+   "range": [
+    -0.0,
+    972.0
+   ]
+  },
+  {
+   "name": "market_units",
+   "type": "FLOAT",
+   "description": "businesses inside public markets",
+   "null_share": 0,
+   "distinct": 203,
+   "range": [
+    -0.0,
+    2282.0
+   ]
+  },
+  {
+   "name": "street_vendors",
+   "type": "FLOAT",
+   "description": "semi-fixed stalls",
+   "null_share": 0,
+   "distinct": 75,
+   "range": [
+    -0.0,
+    337.0
+   ]
+  },
+  {
+   "name": "new_units",
+   "type": "FLOAT",
+   "description": "businesses registered 2024 or later",
+   "null_share": 0,
+   "distinct": 145,
+   "range": [
+    -0.0,
+    1611.0
+   ]
+  },
+  {
+   "name": "transit",
+   "type": "FLOAT",
+   "description": "transit stations",
+   "null_share": 0,
+   "distinct": 6,
+   "range": [
+    -0.0,
+    6.0
+   ]
+  },
+  {
+   "name": "n_cafe",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 25,
+   "range": [
+    -0.0,
+    59.0
+   ]
+  },
+  {
+   "name": "n_food",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 66,
+   "range": [
+    -0.0,
+    232.0
+   ]
+  },
+  {
+   "name": "n_bar",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 9,
+   "range": [
+    -0.0,
+    13.0
+   ]
+  },
+  {
+   "name": "n_grocery_big",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 11,
+   "range": [
+    -0.0,
+    15.0
+   ]
+  },
+  {
+   "name": "n_food_retail",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 120,
+   "range": [
+    -0.0,
+    1590.0
+   ]
+  },
+  {
+   "name": "n_retail",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 192,
+   "range": [
+    -0.0,
+    802.0
+   ]
+  },
+  {
+   "name": "n_hotel",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 6,
+   "range": [
+    -0.0,
+    6.0
+   ]
+  },
+  {
+   "name": "n_culture",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 10,
+   "range": [
+    -0.0,
+    16.0
+   ]
+  },
+  {
+   "name": "n_higher_ed",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 13,
+   "range": [
+    -0.0,
+    42.0
+   ]
+  },
+  {
+   "name": "n_school",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 13,
+   "range": [
+    -0.0,
+    15.0
+   ]
+  },
+  {
+   "name": "n_health",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 62,
+   "range": [
+    -0.0,
+    319.0
+   ]
+  },
+  {
+   "name": "n_fitness_leisure",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 9,
+   "range": [
+    -0.0,
+    13.0
+   ]
+  },
+  {
+   "name": "n_office",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 52,
+   "range": [
+    -0.0,
+    181.0
+   ]
+  },
+  {
+   "name": "n_other",
+   "type": "FLOAT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 93,
+   "range": [
+    -0.0,
+    377.0
+   ]
+  },
+  {
+   "name": "pobtot",
+   "type": "FLOAT",
+   "description": "residents",
+   "null_share": 0,
+   "distinct": 1887,
+   "range": [
+    -0.0,
+    11127.0
+   ]
+  },
+  {
+   "name": "p_15ymas",
+   "type": "FLOAT",
+   "description": "residents aged 15+",
+   "null_share": 0,
+   "distinct": 1650,
+   "range": [
+    -0.0,
+    9686.0
+   ]
+  },
+  {
+   "name": "school_x",
+   "type": "DOUBLE",
+   "description": "sum of years of schooling over residents 15+",
+   "null_share": 0,
+   "distinct": 22076,
+   "range": [
+    -0.0,
+    135918.24
+   ]
+  },
+  {
+   "name": "vivpar_hab",
+   "type": "FLOAT",
+   "description": "households",
+   "null_share": 0,
+   "distinct": 771,
+   "range": [
+    -0.0,
+    3658.0
+   ]
+  },
+  {
+   "name": "vph_autom",
+   "type": "FLOAT",
+   "description": "households with a car",
+   "null_share": 0,
+   "distinct": 561,
+   "range": [
+    -0.0,
+    3313.0
+   ]
+  },
+  {
+   "name": "vph_inter",
+   "type": "FLOAT",
+   "description": "households with internet",
+   "null_share": 0,
+   "distinct": 709,
+   "range": [
+    -0.0,
+    4227.0
+   ]
+  },
+  {
+   "name": "pocupada",
+   "type": "FLOAT",
+   "description": "employed residents",
+   "null_share": 0,
+   "distinct": 1248,
+   "range": [
+    -0.0,
+    7046.0
+   ]
+  },
+  {
+   "name": "p_18a24",
+   "type": "FLOAT",
+   "description": "residents aged 18–24",
+   "null_share": 0,
+   "distinct": 362,
+   "range": [
+    -0.0,
+    1043.0
+   ]
+  },
+  {
+   "name": "lat",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 33803,
+   "range": [
+    19.114459858419178,
+    19.579562185518398
+   ]
+  },
+  {
+   "name": "lon",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 34861,
+   "range": [
+    -99.35446763131021,
+    -98.94471552150245
+   ]
+  },
+  {
+   "name": "alcaldia",
+   "type": "VARCHAR",
+   "description": "borough",
+   "null_share": 0,
+   "distinct": 16,
+   "top_values": [
+    [
+     "Iztapalapa",
+     5528
+    ],
+    [
+     "Gustavo A. Madero",
+     3857
+    ],
+    [
+     "Tlalpan",
+     3133
+    ],
+    [
+     "Álvaro Obregón",
+     2355
+    ],
+    [
+     "Xochimilco",
+     2209
+    ]
+   ]
+  },
+  {
+   "name": "colonia",
+   "type": "VARCHAR",
+   "description": "most common colonia in the cell",
+   "null_share": 0,
+   "distinct": 1935,
+   "top_values": [
+    [
+     "",
+     844
+    ],
+    [
+     "CENTRO",
+     287
+    ],
+    [
+     "SAN MIGUEL TOPILEJO",
+     275
+    ],
+    [
+     "AGRÍCOLA ORIENTAL",
+     275
+    ],
+    [
+     "AGRÍCOLA PANTITLAN",
+     197
+    ]
+   ]
+  },
+  {
+   "name": "cp",
+   "type": "VARCHAR",
+   "description": "most common postal code in the cell",
+   "null_share": 0,
+   "distinct": 1239,
+   "top_values": [
+    [
+     "",
+     844
+    ],
+    [
+     "09700",
+     322
+    ],
+    [
+     "14500",
+     294
+    ],
+    [
+     "08500",
+     282
+    ],
+    [
+     "12100",
+     222
+    ]
+   ]
+  }
+ ],
+ "sample": [
+  {
+   "h10": "8a49958434affff",
+   "units": 14.0,
+   "workers": 59.0,
+   "office_workers": 0.0,
+   "coffee": 0.0,
+   "chain_coffee": 0.0,
+   "mall_units": 0.0,
+   "market_units": 0.0,
+   "street_vendors": 0.0,
+   "new_units": 3.0,
+   "transit": 0.0,
+   "n_cafe": 1.0,
+   "n_food": 0.0,
+   "n_bar": 0.0,
+   "n_grocery_big": 1.0,
+   "n_food_retail": 2.0,
+   "n_retail": 3.0,
+   "n_hotel": 0.0,
+   "n_culture": 0.0,
+   "n_higher_ed": 0.0,
+   "n_school": 0.0,
+   "n_health": 0.0,
+   "n_fitness_leisure": 0.0,
+   "n_office": 0.0,
+   "n_other": 7.0,
+   "pobtot": 0.0,
+   "p_15ymas": 0.0,
+   "school_x": 0.0,
+   "p15_w": 0.0,
+   "vivpar_hab": 0.0,
+   "vph_autom": 0.0,
+   "vph_inter": 0.0,
+   "pocupada": 0.0,
+   "p_18a24": 0.0,
+   "lat": 19.317461689235213,
+   "lon": -99.1496426087188,
+   "h9": "8949958434bffff",
+   "alcaldia": "Coyoacán",
+   "colonia": "PEDREGAL DE SANTA ÚRSULA",
+   "cp": "04600"
+  },
+  {
+   "h10": "8a4995858d0ffff",
+   "units": 0.0,
+   "workers": 0.0,
+   "office_workers": 0.0,
+   "coffee": 0.0,
+   "chain_coffee": 0.0,
+   "mall_units": 0.0,
+   "market_units": 0.0,
+   "street_vendors": 0.0,
+   "new_units": 0.0,
+   "transit": 0.0,
+   "n_cafe": 0.0,
+   "n_food": 0.0,
+   "n_bar": 0.0,
+   "n_grocery_big": 0.0,
+   "n_food_retail": 0.0,
+   "n_retail": 0.0,
+   "n_hotel": 0.0,
+   "n_culture": 0.0,
+   "n_higher_ed": 0.0,
+   "n_school": 0.0,
+   "n_health": 0.0,
+   "n_fitness_leisure": 0.0,
+   "n_office": 0.0,
+   "n_other": 0.0,
+   "pobtot": 416.0,
+   "p_15ymas": 378.0,
+   "school_x": 5522.58,
+   "p15_w": 378.0,
+   "vivpar_hab": 120.0,
+   "vph_autom": 120.0,
+   "vph_inter": 134.0,
+   "pocupada": 226.0,
+   "p_18a24": 43.0,
+   "lat": 19.338834450057803,
+   "lon": -99.13089169932869,
+   "h9": "894995858d3ffff",
+   "alcaldia": "",
+   "colonia": "",
+   "cp": ""
+  },
+  {
+   "h10": "8a4995873277fff",
+   "units": 19.0,
+   "workers": 113.0,
+   "office_workers": 3.0,
+   "coffee": 0.0,
+   "chain_coffee": 0.0,
+   "mall_units": 0.0,
+   "market_units": 0.0,
+   "street_vendors": 1.0,
+   "new_units": 8.0,
+   "transit": 0.0,
+   "n_cafe": 1.0,
+   "n_food": 3.0,
+   "n_bar": 0.0,
+   "n_grocery_big": 1.0,
+   "n_food_retail": 1.0,
+   "n_retail": 5.0,
+   "n_hotel": 0.0,
+   "n_culture": 0.0,
+   "n_higher_ed": 0.0,
+   "n_school": 0.0,
+   "n_health": 1.0,
+   "n_fitness_leisure": 1.0,
+   "n_office": 1.0,
+   "n_other": 5.0,
+   "pobtot": 372.0,
+   "p_15ymas": 310.0,
+   "school_x": 3689.8100000000004,
+   "p15_w": 310.0,
+   "vivpar_hab": 116.0,
+   "vph_autom": 64.0,
+   "vph_inter": 87.0,
+   "pocupada": 213.0,
+   "p_18a24": 32.0,
+   "lat": 19.272279768692126,
+   "lon": -99.13164815641234,
+   "h9": "89499587327ffff",
+   "alcaldia": "Xochimilco",
+   "colonia": "SANTA MARÍA TEPEPAN",
+   "cp": "16020"
+  }
+ ]
+}

@@ -17,7 +17,10 @@ from huggingface_hub import HfApi
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_FILE = PROJECT_ROOT / "config.toml"
-BUNDLE_ITEMS = ["app.py", "RULES.md", "pyproject.toml", "assets", "siteagent", "data/store", "deploy/start.sh"]
+BUNDLE_ITEMS = [
+    "app.py", "datachat_app.py", "RULES.md", "pyproject.toml", "assets", "regions",
+    "siteagent", "datachat", "context", "data/store", "deploy/start.sh",
+]  # fmt: skip
 IGNORED = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
 
 

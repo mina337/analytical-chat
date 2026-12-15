@@ -52,6 +52,11 @@ def load_llm_config(path: Path = CONFIG_FILE) -> LLMConfig:
     return config if config.usable else LLMConfig()
 
 
+def read_config(path: Path = CONFIG_FILE) -> dict:
+    """Any TOML file as a dict; a missing file is empty."""
+    return _read(path)
+
+
 def _read(path: Path) -> dict:
     if not path.exists():
         return {}

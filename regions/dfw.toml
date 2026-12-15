@@ -1,0 +1,59 @@
+# Dallas–Fort Worth, Texas: the 11 counties of the Dallas–Fort Worth–Arlington metro.
+
+name = "Dallas–Fort Worth, Texas"
+short_name = "DFW"
+store = "data/store_dfw"
+rules = "RULES_dfw.md"
+lat_range = [32.0, 33.45]
+lon_range = [-98.15, -95.8]
+center = [32.7767, -96.797]
+default_area = "Plano"
+maps_country = "US"
+city_aliases = ["DFW", "DALLAS FORT WORTH", "DALLAS FORT WORTH METRO", "METROPLEX", "THE METROPLEX", "METRO"]
+sources = "Overture Maps places & infrastructure · Census 2020 blocks · ACS 5-year · LEHD LODES · PeeringDB · BTS NTAD · FEMA NFHL & NRI"
+not_measured = [
+    "rent / real-estate cost", "measured footfall and traffic", "store sales", "drive times (straight-line distances are used)",
+]
+area_hint = "ZIP code (75024), city (Plano, Frisco, Arlington), county (Collin, Tarrant), 'DFW', a landmark name, or 'lat,lon,radius_m'."
+brand_hint = "Exact brand name as stored, e.g. Starbucks, Dutch Bros, 7-Eleven, QuikTrip, Walgreens, Whataburger. Call list_brands if unsure."
+example_point = [32.7767, -96.797]
+example_district = "Collin"
+example_neighbourhood = "Frisco"
+
+[distances]
+# People drive here. Five times Mexico City's walking distances: 2 km catchment, 6 km Huff trips, 1.5 km own-store gate.
+distance_scale = 5.0
+# cos(19.4°) / cos(32.8°): a degree of longitude is 12% shorter at DFW's latitude.
+lon_stretch = 1.12
+
+[demand]
+# Mean years of schooling, adults 25+ (ACS); the spend index is schooling / baseline.
+schooling_baseline = 13.5
+schooling_fallback = 13.0
+
+[candidates]
+# Fewest businesses in an H3 res-10 cell (about 66 m across) for it to be a candidate site; suburbs are sparser than CDMX.
+min_units_to_rank = 2
+min_units_for_whitespace = 1
+
+[dna]
+# A cell is "urban" (part of Brand DNA's comparison set) with this many businesses or residents in its H3 res-9 hexagon.
+min_cell_units = 3
+min_cell_residents = 100
+
+[areas]
+district = "county"
+district_label = "county"
+neighbourhood = "city"
+neighbourhood_label = "city"
+postal_code = "zip"
+postal_code_label = "ZIP"
+districts = ["Collin", "Dallas", "Denton", "Ellis", "Hunt", "Johnson", "Kaufman", "Parker", "Rockwall", "Tarrant", "Wise"]
+
+[category_lenses]
+'coffee|caf[eé]' = "Starbucks"
+'convenience|gas station|c-store' = "7-Eleven"
+'pharma|drugstore' = "Walgreens"
+'pizza' = "Domino's"
+'gym|fitness' = "Planet Fitness"
+'burger' = "Whataburger"

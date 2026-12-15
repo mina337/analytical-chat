@@ -1,0 +1,51 @@
+# Mexico City. Every distance in the code was calibrated here, so distance_scale = 1.
+
+name = "Ciudad de México"
+short_name = "CDMX"
+store = "data/store"
+rules = "RULES.md"
+lat_range = [19.0, 19.65]
+lon_range = [-99.4, -98.9]
+center = [19.4326, -99.1332]
+default_area = "06000"
+maps_country = "MX"
+city_aliases = ["CDMX", "CIUDAD DE MEXICO", "MEXICO CITY", "CITY"]
+sources = "INEGI DENUE 05/2026 · Censo 2020 by block · OSM (06000)"
+not_measured = ["rent / real-estate cost", "measured footfall counts", "household income (schooling is the proxy)", "client sales"]
+area_hint = "Postal code (06000), colonia (Roma Norte, Polanco), alcaldía (Cuauhtémoc), 'CDMX', a landmark name, or 'lat,lon,radius_m'."
+brand_hint = "Exact brand name as stored, e.g. Starbucks, Cielito Querido, Oxxo, 7-Eleven, Farmacias del Ahorro. Call list_brands if unsure."
+example_point = [19.4326, -99.1332]
+example_district = "Benito Juárez"
+example_neighbourhood = "Roma Norte"
+
+[distances]
+# Multiplies every distance tuned for walkable Mexico City (catchment 400 m, Huff trips 1.2 km, spacing, gates).
+distance_scale = 1.0
+# Degrees of longitude per degree of latitude grow away from the equator; 1.0 at the calibration latitude (19.4°).
+lon_stretch = 1.0
+
+[demand]
+schooling_baseline = 11.0
+schooling_fallback = 10.5
+
+[areas]
+district = "alcaldia"
+district_label = "alcaldía"
+neighbourhood = "colonia"
+neighbourhood_label = "colonia"
+postal_code = "cp"
+postal_code_label = "CP"
+districts = [
+    "Álvaro Obregón", "Azcapotzalco", "Benito Juárez", "Coyoacán", "Cuajimalpa de Morelos", "Cuauhtémoc",
+    "Gustavo A. Madero", "Iztacalco", "Iztapalapa", "La Magdalena Contreras", "Miguel Hidalgo", "Milpa Alta",
+    "Tláhuac", "Tlalpan", "Venustiano Carranza", "Xochimilco",
+]
+
+# Words in a question that imply a brand lens when no brand is named (regex → brand).
+[category_lenses]
+'caf[eé]|coffee' = "Starbucks"
+'convenience|tiendita|minisuper' = "Oxxo"
+'pharma|farmacia|drugstore' = "Farmacias del Ahorro"
+'pizza' = "Domino's"
+'gym|fitness' = "Smart Fit"
+'burger' = "Burger King"

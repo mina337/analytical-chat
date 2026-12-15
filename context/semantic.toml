@@ -1,0 +1,131 @@
+# The semantic layer for the data chat: what each table and column means, plus hints that keep SQL correct.
+# Point [data] dir in config.toml at another folder and write a file like this one to chat over any data.
+
+description = """Mexico City (CDMX) business and population data layer: every registered establishment (INEGI DENUE, May 2026),
+the 2020 census by city block, and a 1 km² OpenStreetMap extract for the historic centre (postal code 06000)."""
+exclude = ["manifest", "osm_streets"]
+
+[tables.businesses]
+description = "One row per registered establishment in CDMX (INEGI DENUE, May 2026)."
+# Views clean the raw file once, so every question sees tidy values: independents get NULL instead of ''.
+view = "select * replace (nullif(brand, '') as brand, nullif(transit, '') as transit) from {source}"
+hide = ["h9", "h10", "mun", "ageb", "mza"]
+hints = [
+  "cp is a 5-digit zero-padded postal code string, e.g. '06000'.",
+  "Names and activities are in Spanish and upper case; match with ILIKE '%...%'.",
+  "workers is the midpoint of DENUE's employee band (3 = 0–5 people … 300 = 251+); sum it for 'daytime workers'.",
+  "brand is NULL for independents; only 24 national chains are tagged.",
+  "alcaldia values carry accents: 'Coyoacán', 'Benito Juárez', 'Álvaro Obregón'.",
+]
+[tables.businesses.columns]
+id = "DENUE establishment id"
+name = "establishment name (Spanish, upper case)"
+code = "SCIAN 6-digit activity code"
+activity = "activity description (Spanish), e.g. 'Comercio al por menor en tiendas de abarrotes'"
+street = "street name"
+colonia = "neighbourhood (colonia)"
+center_type = "type of shopping centre or market the business sits in; NULL when on the street"
+center_name = "name of that shopping centre or market"
+alcaldia = "borough (one of 16 alcaldías)"
+unit_type = "premises type: Fijo = fixed premises, Semifijo = semi-fixed stall"
+lat = "latitude"
+lon = "longitude"
+cp = "postal code"
+workers = "employees (band midpoint)"
+year = "year the establishment was registered in DENUE (2010–2026)"
+category = "broad category: retail, food_retail, food, office, health, cafe, school, grocery_big, fitness_leisure, culture, bar, hotel, higher_ed, other"
+brand = "national chain brand (Starbucks, Oxxo, 7-Eleven, …) or NULL"
+coffee = "true for coffee shops"
+transit = "brt / metro / trolley_lightrail for transit operator sites, empty otherwise"
+
+[tables.blocks]
+description = "2020 census (INEGI Censo de Población y Vivienda) by city block (manzana): residents and household indicators."
+# The raw borough names were double-encoded (CoyoacÃ¡n); repair them so they match businesses.alcaldia.
+view = """select * replace (
+  replace(replace(replace(replace(replace(replace(nom_mun, 'Ã' || chr(129), 'Á'), 'Ã¡', 'á'), 'Ã©', 'é'), 'Ã³', 'ó'), 'Ã­', 'í'), 'Ãº', 'ú') as nom_mun
+) from {source}"""
+hide = ["geo", "h10", "mun"]
+hints = [
+  "Average schooling for an area = sum(graproes * p_15ymas) / sum(p_15ymas), never avg(graproes).",
+  "Shares of households = sum(vph_*) / sum(vivpar_hab) over blocks where both are NOT NULL (INEGI suppresses small blocks).",
+  "The census suppresses values for very small blocks (NULL); say so when a share depends on it.",
+  "vph_* counts use a slightly wider dwelling base than vivpar_hab, so a share near 100% can exceed it: cap at 100% and call it 'about all'.",
+]
+[tables.blocks.columns]
+nom_mun = "borough (alcaldía) name; same spelling as businesses.alcaldia"
+ageb = "census tract code (AGEB)"
+mza = "block number within the AGEB"
+lat = "block centroid latitude"
+lon = "block centroid longitude"
+pobtot = "residents"
+p_15ymas = "residents aged 15+"
+graproes = "average years of schooling of residents 15+"
+vivpar_hab = "occupied private dwellings (households)"
+vph_autom = "households with a car"
+vph_inter = "households with internet"
+pea = "economically active population"
+pocupada = "employed residents"
+p_18a24 = "residents aged 18–24"
+pob65_mas = "residents aged 65+"
+
+[tables.micro]
+description = "Pre-aggregated grid of ~100 m hexagons (H3 res 10) combining businesses and census per cell; good for density and mix questions."
+hide = ["h10", "h9", "p15_w"]
+hints = [
+  "Average schooling for an area = sum(school_x) / sum(p_15ymas).",
+  "Counts are per hexagon; sum them by alcaldia, colonia or cp.",
+]
+[tables.micro.columns]
+units = "businesses in the cell"
+workers = "daytime workers in the cell"
+office_workers = "workers in office-type businesses"
+coffee = "coffee shops"
+chain_coffee = "chain coffee shops"
+mall_units = "businesses inside shopping centres"
+market_units = "businesses inside public markets"
+street_vendors = "semi-fixed stalls"
+new_units = "businesses registered 2024 or later"
+transit = "transit stations"
+pobtot = "residents"
+p_15ymas = "residents aged 15+"
+school_x = "sum of years of schooling over residents 15+"
+vivpar_hab = "households"
+vph_autom = "households with a car"
+vph_inter = "households with internet"
+pocupada = "employed residents"
+p_18a24 = "residents aged 18–24"
+alcaldia = "borough"
+colonia = "most common colonia in the cell"
+cp = "most common postal code in the cell"
+
+[tables.osm_pois]
+description = "OpenStreetMap points of interest, historic centre (06000) only."
+[tables.osm_pois.columns]
+key = "OSM tag, e.g. amenity=restaurant, tourism=hotel"
+name = "POI name"
+brand = "brand tag when present"
+
+# Named areas the dashboards can draw as outlines (map kind "areas", chart map_view). Each area is dissolved from the
+# H3 cells of `table` that carry its key, so no boundary file is needed; outlines follow where businesses and people
+# are, at ~150 m precision. For official boundaries, use `file = "boundaries/x.geojson"` and `property = "<name field>"`.
+[geometries.alcaldia]
+description = "the 16 boroughs"
+table = "micro"
+cell = "h10"
+keys = ["alcaldia"]
+
+[geometries.colonia]
+description = "neighbourhoods; names repeat across boroughs, so add alcaldia to the query when you can"
+table = "micro"
+cell = "h10"
+keys = ["colonia", "alcaldia"]
+
+[geometries.cp]
+description = "5-digit postal codes, e.g. '06000'"
+table = "micro"
+cell = "h10"
+keys = ["cp"]
+
+# Faint outlines drawn behind every map so shapes and points have a city to sit in.
+[map]
+context = "alcaldia"

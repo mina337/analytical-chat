@@ -29,8 +29,7 @@ def area_profile(data: dict) -> str:
         f"**{data['area']}** – {data['businesses']:,} businesses on ~{data['approx_km2']} km² "
         f"({data['per_km2']:,}/km² vs city {data['city_per_km2']:,}), ~{data['daytime_workers']:,} daytime workers "
         f"and {data['residents']:,} residents. Avg schooling {data['avg_schooling']} yrs (city {data['city_avg_schooling']}); "
-        f"{int(data['car_share'] * 100)}% of households own a car. {data['street_vendor_share'] * 100:.1f}% of units are "
-        f"semi-fixed stalls and {data['opened_since_2024'] * 100:.0f}% of records are from 2024+. "
+        f"{int(data['car_share'] * 100)}% of households own a car. {_informality(data)}"
         f"It is unusually concentrated in: {specialities}. Chains present: {chains}."
     )
 
@@ -52,7 +51,7 @@ def rank_sites(data: dict) -> str:
 
 def find_whitespace(data: dict) -> str:
     lines = "\n".join(
-        f"{i}. **{site['where']}** ({site['colonia']}, {site['alcaldia']}) – DNA fit p{site['dna_fit_percentile']}, "
+        f"{i}. **{site['where']}** ({site['neighbourhood']}, {site['district']}) – DNA fit p{site['dna_fit_percentile']}, "
         f"nearest {data['brand']} {site['nearest_own_m']:,} m"
         for i, site in enumerate(data["sites"], start=1)
     )
@@ -73,7 +72,7 @@ def brand_dna(data: dict) -> str:
 def profile_site(data: dict) -> str:
     transit = data["nearest_transit"][0]
     text = (
-        f"**{data['corner']}** (400 m): {data['businesses']:,} businesses, ~{data['daytime_workers']:,} workers, "
+        f"**{data['corner']}** ({data['radius_m']:.0f} m): {data['businesses']:,} businesses, ~{data['daytime_workers']:,} workers, "
         f"{data['residents']:,} residents, {data['coffee_shops']} coffee shops, {data['hotels']} hotels, "
         f"{data['culture']} cultural venues; nearest transit {transit['name']} ({transit['m']} m). "
         f"Data confidence {data['confidence']}."
@@ -104,14 +103,14 @@ def simulate_opening(data: dict) -> str:
         return data.get("note") or "No stores affected."
     lines = "\n".join(f"- {item['store']} ({item['distance_m']} m): {item['change_pct']}%" for item in data["impact"][:6])
     return (
-        f"**What-if: a new {data['who']} opens there.** {data['brand']} stores within 1.5 km lose "
+        f"**What-if: a new {data['who']} opens there.** {data['brand']} stores within {data['radius_km']} km lose "
         f"{abs(data['total_change_pct'])}% of their modelled demand in total:\n\n{lines}"
     )
 
 
 def lookalikes(data: dict) -> str:
     lines = "\n".join(
-        f"{i}. {site['where']} ({site['colonia']}) – more alike than {int(site['similarity'] * 100)}% of the city"
+        f"{i}. {site['where']} ({site['neighbourhood']}) – more alike than {int(site['similarity'] * 100)}% of the city"
         for i, site in enumerate(data["sites"], start=1)
     )
     return f"Places most like **{data['reference']}** (similarity = share of the city's commercial cells that are less alike):\n\n{lines}"
@@ -132,8 +131,71 @@ def list_brands(data: dict) -> str:
     return "Brands I can analyse: " + ", ".join(f"{brand} ({count})" for brand, count in data.items())
 
 
+def rank_locations(data: dict) -> str:
+    rows = ["| # | Where | Score | Strongest criteria | Nearest | Robust |", "|---|---|---|---|---|---|"]
+    rows += [_location_row(pick) for pick in data["picks"]]
+    gates = "; ".join(f"{rule} ({count:,} out)" for rule, count in data["gates"].items())
+    header = (
+        f"**{data['use_case']} sites in {data['area']}** – {data['hexagons']:,} hexagons scored, {data['gated_out']:,} removed by gates: "
+        f"{gates}. Picks at least {data['spacing_km']:g} km apart.\n\n"
+    )
+    if not data["picks"]:
+        return header + "No hexagon in this area passes every gate; try a larger area or explain one location to see which gate fails."
+    fragile = [str(pick["rank"]) for pick in data["picks"] if pick["robustness"] == "fragile"]
+    fragile_note = f"\n\n⚠️ Pick(s) {', '.join(fragile)} are fragile – they drop out under modest weight changes." if fragile else ""
+    not_measured = "\n\n_Not measured: " + ", ".join(data["not_measured"]) + "._"
+    return header + "\n".join(rows) + fragile_note + not_measured
+
+
+def explain_location(data: dict) -> str:
+    gates = "; ".join(f"{'✅' if gate['passes'] else '❌'} {gate['rule']} ({gate['value']})" for gate in data["gates"])
+    return (
+        f"**{data['where']} as a {data['use_case'].lower()} site** – score **{data['score']}**, better than "
+        f"{int(data['better_than_share_of_region'] * 100)}% of the region's hexagons; "
+        f"learned market fit p{data['market_fit_percentile']}.\n\n"
+        f"Points: {_strongest(data['points'], 6)}.\n\nGates: {gates}.\n\nNearest: {_nearest(data['nearest'])}."
+    )
+
+
+def compare_locations(data: dict) -> str:
+    sites = data["sites"]
+    rows = ["| | " + " | ".join(f"Site {i}" for i in range(1, len(sites) + 1)) + " |", "|---" * (len(sites) + 1) + "|"]
+    rows.append("| where | " + " | ".join(site["where"] for site in sites) + " |")
+    rows.append("| score | " + " | ".join(str(site["score"]) for site in sites) + " |")
+    rows.append("| failed gates | " + " | ".join(", ".join(site["failed_gates"]) or "none" for site in sites) + " |")
+    for fact in sites[0]["facts"]:
+        rows.append(f"| {fact.replace('_', ' ')} | " + " | ".join(str(site["facts"][fact]) for site in sites) + " |")
+    distances = "; ".join(f"sites {item['a']}–{item['b']}: {item['km']} km apart" for item in data["distances"])
+    return f"**{data['use_case']}: site {data['best']} is the stronger candidate.**\n\n" + "\n".join(rows) + f"\n\n{distances}"
+
+
+def use_case_criteria(data: dict) -> str:
+    if "use_cases" in data:
+        return "Use cases I can rank sites for:\n\n" + "\n".join(f"- **{key}** – {summary}" for key, summary in data["use_cases"].items())
+    criteria = "\n".join(f"- {item['label']}: **{item['weight_pct']}%**" for item in data["criteria"])
+    gates = "\n".join(f"- {gate}" for gate in data["gates"])
+    pattern = data["learned_pattern"]
+    return (
+        f"**{data['use_case']}** – {data['summary']}\n\nCriteria (weights):\n{criteria}\n\nGates:\n{gates}\n\n"
+        f"**Learned pattern** from {pattern['positive_hexagons']:,} {pattern['learned_from']} vs {pattern['hexagons']:,} hexagons: "
+        f"spatial-CV AUC **{pattern['spatial_cv_auc']}** ({pattern['model']}); the top 10% of hexagons by fit hold "
+        f"{int(pattern['share_in_top10pct'] * 100)}% of them. They have more {', '.join(item.lower() for item in pattern['more_of'])}; "
+        f"less {', '.join(item.lower() for item in pattern['less_of'])}."
+    )
+
+
 def raw_json(data) -> str:
     return "```\n" + json.dumps(data, indent=1, default=str)[:MAX_RAW_CHARS] + "\n```"
+
+
+def _informality(data: dict) -> str:
+    """Street stalls and opening dates exist only where the data records them (DENUE); say nothing otherwise."""
+    if not data["street_vendor_share"] and not data["opened_since_2024"]:
+        return ""
+    return (
+        f"{data['street_vendor_share'] * 100:.1f}% of units are semi-fixed stalls and "
+        f"{data['opened_since_2024'] * 100:.0f}% of records are from 2024+. "
+    )
 
 
 def _pick_row(pick: dict) -> str:
@@ -156,6 +218,26 @@ def _why_first(picks: list[dict]) -> str:
     return f"\n\n**Why #1:** {factors}; local drivers: {drivers}."
 
 
+def _location_row(pick: dict) -> str:
+    return (
+        f"| {pick['rank']} | {pick['where']} | {pick['score']} | {_strongest(pick['points'], 2)} | {_nearest(pick['nearest'][:2])} | "
+        f"{int(pick['p_stays_top_k'] * 100)}% |"
+    )
+
+
+def _strongest(points: dict, count: int) -> str:
+    ranked = sorted(points.items(), key=lambda item: -item[1])[:count]
+    return ", ".join(f"{label.lower()} {value} pts" for label, value in ranked)
+
+
+def _nearest(landmarks: list[dict]) -> str:
+    return ", ".join(f"{item['kind'].replace('_', ' ')} {item['name']}{_voltage(item)} {item['km']} km" for item in landmarks) or "–"
+
+
+def _voltage(landmark: dict) -> str:
+    return f" ({landmark['kv']} kV)" if landmark.get("kv") else ""
+
+
 def _sql_value(key: str, value) -> str:
     if isinstance(value, (int, float)):
         return f"**{key.replace('_', ' ')}**: {value:,}"
@@ -174,4 +256,8 @@ WRITERS = {
     "run_sql": run_sql,
     "make_chart": make_chart,
     "list_brands": list_brands,
+    "rank_locations": rank_locations,
+    "explain_location": explain_location,
+    "compare_locations": compare_locations,
+    "use_case_criteria": use_case_criteria,
 }

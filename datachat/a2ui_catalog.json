@@ -1,0 +1,400 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:analytical-chat:a2ui:analytics-catalog:v1",
+  "catalogId": "urn:analytical-chat:a2ui:analytics-catalog:v1",
+  "protocolVersion": "1.0",
+  "title": "Analytics dashboard catalog",
+  "description": "Layout from the A2UI basic catalog (Column, Row, Text) plus data components whose values bind to the data model. Every number is a path into the model, filled by a read-only SQL query on the server.",
+  "instructions": "Lead with the user's question (Text variant question) and the answer as an h2 Text; without a question the answer is the h1. Then a Row of 2-4 Kpi, then one Chart that answers the question, then breakdowns, then Insight callouts whose text uses ${/kpi/<id>} or ${/data/<id>/<row>/<column>} bindings - never literal numbers. Use a Map (points, areas or hex) or a Chart with a map view when the question is about where. Every computed score shown carries an explain block on one component.",
+  "components": {
+    "Column": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Column"
+        },
+        "children": {
+          "$ref": "#/$defs/ChildList"
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "Row": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Row"
+        },
+        "children": {
+          "$ref": "#/$defs/ChildList"
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "Text": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Text"
+        },
+        "text": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "variant": {
+          "enum": [
+            "question",
+            "h1",
+            "h2",
+            "body",
+            "caption"
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ]
+    },
+    "Kpi": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Kpi"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/PathBinding"
+        },
+        "format": {
+          "enum": [
+            "number",
+            "integer",
+            "compact",
+            "percent",
+            "currency",
+            "text"
+          ]
+        },
+        "caption": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "explain": {
+          "$ref": "#/$defs/Explanation"
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
+    },
+    "Chart": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Chart"
+        },
+        "kind": {
+          "enum": [
+            "bar",
+            "hbar",
+            "line",
+            "area",
+            "donut",
+            "pie",
+            "scatter",
+            "histogram",
+            "treemap"
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/PathBinding"
+        },
+        "x": {
+          "type": "string"
+        },
+        "y": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "caption": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "chart",
+              "map"
+            ]
+          },
+          "description": "tabs: the chart, and the same rows on a map of named areas"
+        },
+        "geometry": {
+          "$ref": "#/$defs/PathBinding",
+          "description": "GeoJSON features for the map tab, one per row"
+        },
+        "context": {
+          "$ref": "#/$defs/PathBinding"
+        },
+        "explain": {
+          "$ref": "#/$defs/Explanation"
+        }
+      },
+      "required": [
+        "component",
+        "kind",
+        "data",
+        "x"
+      ]
+    },
+    "DataTable": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "DataTable"
+        },
+        "data": {
+          "$ref": "#/$defs/PathBinding"
+        },
+        "title": {
+          "type": "string"
+        },
+        "explain": {
+          "$ref": "#/$defs/Explanation"
+        }
+      },
+      "required": [
+        "component",
+        "data"
+      ]
+    },
+    "Map": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Map"
+        },
+        "data": {
+          "$ref": "#/$defs/PathBinding"
+        },
+        "lat": {
+          "type": "string"
+        },
+        "lon": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "points",
+            "areas",
+            "hex"
+          ]
+        },
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "geometry": {
+          "$ref": "#/$defs/PathBinding",
+          "description": "areas/hex: GeoJSON features (named-area outlines or H3 cells) carrying each row as properties"
+        },
+        "overlay": {
+          "$ref": "#/$defs/PathBinding",
+          "description": "optional points drawn on top: lat, lon, layer, label"
+        },
+        "context": {
+          "$ref": "#/$defs/PathBinding",
+          "description": "faint outlines drawn behind (e.g. all boroughs)"
+        },
+        "layers": {
+          "$ref": "#/$defs/PathBinding",
+          "description": "optional zones (Polygon features) and routes (LineString features) drawn under the data, each with name, kind and label properties"
+        },
+        "explain": {
+          "$ref": "#/$defs/Explanation"
+        }
+      },
+      "required": [
+        "component",
+        "data"
+      ]
+    },
+    "Insight": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Insight"
+        },
+        "tone": {
+          "enum": [
+            "info",
+            "positive",
+            "warning",
+            "risk"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "$ref": "#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ]
+    }
+  },
+  "functions": {
+    "formatString": {
+      "@call": {
+        "const": "formatString"
+      },
+      "returnType": "string",
+      "allowedCallers": [
+        "any"
+      ],
+      "description": "Interpolates ${/json/pointer} values; an optional |format suffix (number, integer, compact, percent, currency) overrides the default formatting."
+    }
+  },
+  "$defs": {
+    "ChildList": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "PathBinding": {
+      "type": "object",
+      "properties": {
+        "@path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "@path"
+      ]
+    },
+    "DynamicString": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "@call": {
+              "const": "formatString"
+            },
+            "args": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "anyComponent": {
+      "oneOf": [
+        {
+          "$ref": "#/components/Column"
+        },
+        {
+          "$ref": "#/components/Row"
+        },
+        {
+          "$ref": "#/components/Text"
+        },
+        {
+          "$ref": "#/components/Kpi"
+        },
+        {
+          "$ref": "#/components/Chart"
+        },
+        {
+          "$ref": "#/components/DataTable"
+        },
+        {
+          "$ref": "#/components/Map"
+        },
+        {
+          "$ref": "#/components/Insight"
+        }
+      ]
+    },
+    "anyFunction": {
+      "oneOf": [
+        {
+          "$ref": "#/functions/formatString"
+        }
+      ]
+    },
+    "Explanation": {
+      "type": "object",
+      "description": "How a computed score is calculated, shown under the component: formula, terms with weights, a worked example (bound) and notes.",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "formula": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "terms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "term": {
+                "type": "string"
+              },
+              "meaning": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "term",
+              "meaning"
+            ]
+          }
+        },
+        "example": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "notes": {
+          "$ref": "#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "title"
+      ]
+    }
+  }
+}

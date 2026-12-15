@@ -30,6 +30,33 @@ def factor_points_chart(picks: list[dict]) -> dict:
     return figure.to_dict()
 
 
+def criteria_points_chart(picks: list[dict], title: str) -> dict:
+    """Stacked points per criterion for each site (any use case: the criteria come from the picks)."""
+    figure = go.Figure()
+    labels = [f"#{pick['rank']} {pick['where'][:32]}" for pick in picks]
+    criteria = list(picks[0]["points"]) if picks else []
+    for index, criterion in enumerate(criteria):
+        color = FACTOR_PALETTE[index % len(FACTOR_PALETTE)]
+        figure.add_bar(name=criterion, marker_color=color, y=labels, x=[pick["points"][criterion] for pick in picks], orientation="h")
+    figure.update_layout(
+        barmode="stack",
+        title=title,
+        height=320,
+        yaxis=dict(autorange="reversed"),
+        legend=dict(orientation="h", y=-0.25),
+        margin=TIGHT_MARGIN,
+    )
+    return figure.to_dict()
+
+
+def pattern_chart(describes: str, coefficients: pd.Series) -> dict:
+    drivers = coefficients[coefficients.abs() > MIN_DRIVER_WEIGHT]
+    colors = [NEGATIVE_COLOR if value < 0 else POSITIVE_COLOR for value in drivers.values]
+    figure = go.Figure(go.Bar(x=drivers.values, y=list(drivers.index), orientation="h", marker_color=colors))
+    figure.update_layout(title=f"Where {describes} already are (standardised drivers)", height=420, margin=TIGHT_MARGIN)
+    return figure.to_dict()
+
+
 def brand_dna_chart(brand: str, coefficients: pd.Series) -> dict:
     drivers = coefficients[coefficients.abs() > MIN_DRIVER_WEIGHT]
     bar = go.Bar(

@@ -9,6 +9,7 @@ WORKDIR /home/user/app
 
 COPY --chown=user pyproject.toml ./
 COPY --chown=user siteagent ./siteagent
+COPY --chown=user datachat ./datachat
 RUN pip install --no-cache-dir --user ".[llm]"
 
 COPY --chown=user . .

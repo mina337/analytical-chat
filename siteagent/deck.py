@@ -67,7 +67,9 @@ def _hexagons(layer: dict) -> list[pdk.Layer]:
     eligible = frame[gates == ""]
     low, high = (eligible[value].quantile(0.05), eligible[value].max()) if len(eligible) else (0, 1)
     frame["fill"] = [GATED_FILL if gate else [*color_scale(score, low, high), 170] for score, gate in zip(frame[value], gates)]
-    frame["tip"] = [_hex_tip(colonia, score, gate) for colonia, score, gate in zip(frame.get("colonia", ""), frame[value], gates)]
+    frame["tip"] = [
+        _hex_tip(neighbourhood, score, gate) for neighbourhood, score, gate in zip(frame.get("neighbourhood", ""), frame[value], gates)
+    ]
     return [
         pdk.Layer(
             "H3HexagonLayer", frame, get_hexagon="hex", get_fill_color="fill", extruded=False, pickable=True, stroked=False, opacity=0.75
@@ -137,8 +139,8 @@ def _picks(layer: dict) -> list[pdk.Layer]:
     return [markers, numbers]
 
 
-def _hex_tip(colonia: str, score: float, gate: str) -> str:
-    return f"{str(colonia).title()} · score {score:.1f}" + (f" · gated: {gate}" if gate else "")
+def _hex_tip(neighbourhood: str, score: float, gate: str) -> str:
+    return f"{str(neighbourhood).title()} · score {score:.1f}" + (f" · gated: {gate}" if gate else "")
 
 
 def _layer_points(layer: dict) -> list[tuple[float, float]]:

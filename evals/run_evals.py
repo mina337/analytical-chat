@@ -1,13 +1,15 @@
 """Golden-question evals. Two kinds of check: routing (the agent called the right tools) and truth (numbers in
 the tool output match an independent ground-truth query or invariant).
 
-    python -m evals.run_evals                       offline planner, deterministic
+    python -m evals.run_evals                       offline planner, deterministic, Mexico City
+    python -m evals.run_evals --region dfw          another region's golden questions
     python -m evals.run_evals --provider anthropic  LLM; also checks the answer cites the right numbers
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import sys
 import time
@@ -19,6 +21,7 @@ import numpy as np
 
 from siteagent.agent import Agent
 from siteagent.geo import meters
+from siteagent.region import load_region
 from siteagent.tools import Toolbox
 
 CheckResult = tuple[bool, str]
@@ -36,14 +39,27 @@ class Case:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--provider", default="offline")
-    provider = parser.parse_args().provider
-    toolbox = Toolbox()
+    parser.add_argument("--region", default="cdmx")
+    parser.add_argument("--store", help="read the region's data from another folder (e.g. a test build)")
+    arguments = parser.parse_args()
+    provider, region = arguments.provider, load_region(arguments.region)
+    region = region.with_store(arguments.store) if arguments.store else region
+    cases = cases_for(region.key)
+    toolbox = Toolbox(region=region)
     agent = Agent(toolbox, provider=provider)
-    rows = [run_case(case, toolbox, agent) for case in CASES]
+    rows = [run_case(case, toolbox, agent) for case in cases]
     passed = sum(row["passed"] for row in rows)
-    print(f"\n{passed}/{len(CASES)} passed ({provider})")
-    (RESULTS_DIR / f"last_run_{provider}.json").write_text(json.dumps(rows, indent=1, default=str))
-    sys.exit(0 if passed == len(CASES) else 1)
+    print(f"\n{passed}/{len(cases)} passed ({provider}, {region.name})")
+    suffix = "" if region.key == "cdmx" else f"_{region.key}"
+    (RESULTS_DIR / f"last_run_{provider}{suffix}.json").write_text(json.dumps(rows, indent=1, default=str))
+    sys.exit(0 if passed == len(cases) else 1)
+
+
+def cases_for(region_key: str) -> list[Case]:
+    """Mexico City's cases live here; another region's live in evals/golden_<region>.py as CASES."""
+    if region_key == "cdmx":
+        return CASES
+    return importlib.import_module(f"evals.golden_{region_key}").CASES
 
 
 def run_case(case: Case, toolbox: Toolbox, agent: Agent) -> dict:
@@ -90,7 +106,7 @@ def check_whitespace(toolbox: Toolbox, events: list, answer: str) -> CheckResult
     sites = first_result(events, "find_whitespace")["sites"]
     stores = brand_stores(toolbox, "Starbucks")
     far_enough = all(nearest(site, stores) >= 800 for site in sites)
-    in_area = all(site["alcaldia"] == "Benito Juárez" for site in sites)
+    in_area = all(site["district"] == "Benito Juárez" for site in sites)
     return far_enough and in_area and len(sites) >= 5, f"sites={len(sites)}"
 
 

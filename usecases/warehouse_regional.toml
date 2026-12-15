@@ -1,0 +1,77 @@
+# Regional distribution center: a big-box warehouse that serves stores or customers across Texas and the South.
+# It wins on interstate and rail-intermodal access, a deep logistics labour pool and an existing logistics cluster.
+
+name = "Regional distribution center"
+short_name = "regional DC"
+summary = "Large-format distribution center: interstate and rail-intermodal access, logistics labour pool, existing logistics cluster, cheap open land."
+spacing_km = 8
+aliases = ["distribution center", "distribution centre", "regional dc", "fulfillment center", "fulfilment centre", "warehouse", "logistics"]
+pattern = "warehouse"
+landmarks = ["interchange", "intermodal", "airport"]
+not_measured = ["land price and parcel size", "zoning and permitting", "real drive times and truck congestion (straight-line distance x 1.3 is used)", "rents and vacancy", "tax incentives"]
+
+[[criteria]]
+key = "interstate_access"
+label = "Freeway interchange nearby"
+feature = "km_to_interchange"
+direction = "near"
+scale_km = 3.0
+weight = 20
+
+[[criteria]]
+key = "intermodal_access"
+label = "Rail intermodal terminal nearby"
+feature = "km_to_intermodal"
+direction = "near"
+scale_km = 15.0
+weight = 15
+
+[[criteria]]
+key = "labour_pool"
+label = "Logistics workers living within 30 min"
+feature = "logistics_workers_30min"
+direction = "higher"
+weight = 20
+
+[[criteria]]
+key = "logistics_cluster"
+label = "Warehouse jobs within 5 km (existing cluster)"
+feature = "warehouse_jobs_5km"
+direction = "higher"
+weight = 15
+
+[[criteria]]
+key = "open_land"
+label = "Open land (few residents per km²)"
+feature = "residents_per_km2"
+direction = "lower"
+weight = 10
+
+[[criteria]]
+key = "market_fit"
+label = "Looks like where warehouses already are (learned)"
+feature = "market_fit"
+direction = "higher"
+weight = 10
+
+[[criteria]]
+key = "low_flood_risk"
+label = "Low riverine flood frequency (FEMA NRI)"
+feature = "flood_frequency"
+direction = "lower"
+weight = 10
+
+[[gates]]
+feature = "flood_share"
+max = 0.25
+label = "at most 25% of the hexagon in the 1%-annual-chance flood zone"
+
+[[gates]]
+feature = "km_to_interchange"
+max = 8
+label = "within 8 km of a freeway exit"
+
+[[gates]]
+feature = "residents_per_km2"
+max = 2000
+label = "room for a large building (under 2,000 residents/km²)"

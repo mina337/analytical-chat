@@ -9,6 +9,7 @@ from .store import DataStore
 
 CATCHMENT_RADIUS_M = 400.0
 TRANSIT_DECAY_M = 400.0
+SCALE_SAMPLE = 2000
 SUM_COLUMNS = [
     "units", "workers", "office_workers", "coffee", "chain_coffee", "mall_units", "market_units",
     "street_vendors", "new_units", "transit", "n_cafe", "n_food", "n_bar", "n_grocery_big", "n_food_retail",
@@ -62,11 +63,11 @@ RATIO_FEATURES = {
 }
 
 
-def compute_features(catchment: pd.DataFrame) -> pd.DataFrame:
+def compute_features(catchment: pd.DataFrame, transit_decay_m: float = TRANSIT_DECAY_M) -> pd.DataFrame:
     features = pd.DataFrame(index=catchment.index)
     for name, columns in LOG_FEATURES.items():
         features[name] = np.log1p(np.clip(catchment[columns].sum(axis=1), 0, None))
-    features["transit_n"] = np.exp(-catchment.transit_m / TRANSIT_DECAY_M)
+    features["transit_n"] = np.exp(-catchment.transit_m / transit_decay_m)
     for name, (numerator, denominator) in RATIO_FEATURES.items():
         features[name] = catchment[numerator] / catchment[denominator].replace(0, np.nan)
     return features[list(FEATURE_LABELS)]
@@ -78,6 +79,8 @@ class CatchmentIndex:
 
     def __init__(self, store: DataStore):
         self.store = store
+        self.radius = store.region.meters(CATCHMENT_RADIUS_M)
+        self.transit_decay = store.region.meters(TRANSIT_DECAY_M)
         self.layers = store.micro[SUM_COLUMNS].to_numpy(np.float64)
         self.cell_position = {cell: i for i, cell in enumerate(store.micro.h10)}
         self.cell_tree = BallTree(np.radians(store.micro[["lat", "lon"]].to_numpy()), metric="haversine")
@@ -87,7 +90,8 @@ class CatchmentIndex:
         self._brand_layer_cache: dict[str, np.ndarray] = {}
         self._feature_scale: tuple[pd.Series, pd.Series] | None = None
 
-    def catchment(self, lat, lon, radius: float = CATCHMENT_RADIUS_M, exclude_brand: str | None = None) -> pd.DataFrame:
+    def catchment(self, lat, lon, radius: float | None = None, exclude_brand: str | None = None) -> pd.DataFrame:
+        radius = radius or self.radius
         lat = np.atleast_1d(lat).astype(float)
         lon = np.atleast_1d(lon).astype(float)
         points = np.radians(np.c_[lat, lon])
@@ -100,8 +104,11 @@ class CatchmentIndex:
         catchment["lat"], catchment["lon"] = lat, lon
         return catchment
 
-    def features_at(self, lat, lon, radius: float = CATCHMENT_RADIUS_M, exclude_brand: str | None = None) -> pd.DataFrame:
-        return compute_features(self.catchment(lat, lon, radius, exclude_brand))
+    def features_at(self, lat, lon, radius: float | None = None, exclude_brand: str | None = None) -> pd.DataFrame:
+        return self.features(self.catchment(lat, lon, radius, exclude_brand))
+
+    def features(self, catchment: pd.DataFrame) -> pd.DataFrame:
+        return compute_features(catchment, self.transit_decay)
 
     def nearest_transit(self, lat: float, lon: float, count: int = 3) -> list[dict]:
         distances, indices = self.transit_tree.query(np.radians([[lat, lon]]), k=count)
@@ -112,7 +119,8 @@ class CatchmentIndex:
 
     def city_feature_scale(self) -> tuple[pd.Series, pd.Series]:
         if self._feature_scale is None:
-            sample = self.store.micro[self.store.micro.units >= 3].sample(2000, random_state=0)
+            active = self.store.micro[self.store.micro.units >= 3]
+            sample = active.sample(min(SCALE_SAMPLE, len(active)), random_state=0)
             features = self.features_at(sample.lat.values, sample.lon.values)
             self._feature_scale = (features.median(), features.std().replace(0, 1))
         return self._feature_scale

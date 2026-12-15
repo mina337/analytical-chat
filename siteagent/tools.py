@@ -4,11 +4,8 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
-from typing import Any
 
 import duckdb
-import numpy as np
 import pandas as pd
 
 from . import charts, map_layers
@@ -16,35 +13,30 @@ from .engine import Engine
 from .features import FEATURE_LABELS
 from .memory import release_memory
 from .ranking import FACTORS
+from .region import Region
+from .tool_result import ToolResult, rounded
+from .usecase_tools import UseCaseTools
 
-NOT_MEASURED = ["rent / real-estate cost", "measured footfall counts", "household income (schooling is the proxy)", "client sales"]
 COMPARISON_FIELDS = [
     "corner", "businesses", "daytime_workers", "residents", "coffee_shops", "avg_schooling", "fit_percentile",
     "huff_captured", "huff_cannibalised", "cannibalisation_ratio", "nearest_own_m", "confidence",
 ]  # fmt: skip
-SQL_TABLES = ("businesses", "micro", "blocks")
+SQL_TABLES = ("businesses", "micro", "blocks", "sites", "infrastructure")
 READ_ONLY_SQL = re.compile(r"(?is)^\s*(with|select)\b")
 WRITE_KEYWORDS = re.compile(r"(?i)\b(insert|update|delete|drop|create|alter|copy|attach|install|load|pragma|export)\b")
 MAX_SQL_ROWS_FOR_AGENT = 200
 DUCKDB_MEMORY_LIMIT = "128MB"
 
 
-@dataclass
-class ToolResult:
-    data: Any
-    map: list = field(default_factory=list)
-    table: pd.DataFrame | None = None
-    chart: dict | None = None
-    area: Any = None
-
-
 class Toolbox:
-    def __init__(self, engine: Engine | None = None):
-        self.engine = engine or Engine()
+    def __init__(self, engine: Engine | None = None, region: Region | None = None):
+        self.engine = engine or Engine(region=region)
+        self.region = self.engine.store.region
         self.db = duckdb.connect(config={"memory_limit": DUCKDB_MEMORY_LIMIT, "threads": 1})
         for table in SQL_TABLES:
-            path = (self.engine.store_dir / f"{table}.parquet").as_posix()
-            self.db.execute(f"create view {table} as select * from read_parquet('{path}')")
+            path = self.engine.store_dir / f"{table}.parquet"
+            if path.exists():
+                self.db.execute(f"create view {table} as select * from read_parquet('{path.as_posix()}')")
         self._tools = {
             "area_profile": self.area_profile,
             "rank_sites": self.rank_sites,
@@ -57,6 +49,7 @@ class Toolbox:
             "run_sql": self.run_sql,
             "make_chart": self.make_chart,
             "list_brands": self.list_brands,
+            **UseCaseTools(self.engine.suitability).tools(),
         }
 
     def call(self, name: str, arguments: dict) -> ToolResult:
@@ -86,8 +79,10 @@ class Toolbox:
         resolved = self.engine.resolve_area(area)
         return ToolResult(rounded(profile), map=[map_layers.area_layer(resolved), map_layers.heat_layer(resolved)], area=resolved)
 
-    def rank_sites(self, area: str, brand: str, k: int = 5, min_brand_m: float = 300, weights: dict | None = None) -> ToolResult:
-        ranking = self.engine.rank_sites(area, brand, k=int(k), weights=weights, min_brand_m=float(min_brand_m))
+    def rank_sites(self, area: str, brand: str, k: int = 5, min_brand_m: float | None = None, weights: dict | None = None) -> ToolResult:
+        min_brand_m = float(min_brand_m) if min_brand_m is not None else None
+        ranking = self.engine.rank_sites(area, brand, k=int(k), weights=weights, min_brand_m=min_brand_m)
+        min_brand_m = ranking["min_brand_m"]
         picks = [_pick_summary(pick) for _, pick in ranking["picks"].iterrows()]
         resolved = ranking["area"]
         data = dict(
@@ -98,7 +93,7 @@ class Toolbox:
             gated_out=ranking["n_gated"],
             gate=f"no site within {min_brand_m:.0f} m of an existing {brand}",
             picks=picks,
-            not_measured=NOT_MEASURED,
+            not_measured=list(self.region.not_measured),
         )
         competitors, _ = self.engine.competitor_set(brand)
         layers = [
@@ -113,8 +108,9 @@ class Toolbox:
         table = pd.DataFrame([{**_without(pick, ("points", "drivers")), **pick["points"]} for pick in picks])
         return ToolResult(data, map=layers, table=table, chart=charts.factor_points_chart(picks), area=resolved)
 
-    def find_whitespace(self, area: str, brand: str, k: int = 8, min_brand_m: float = 800) -> ToolResult:
-        result = self.engine.find_whitespace(area, brand, int(k), float(min_brand_m))
+    def find_whitespace(self, area: str, brand: str, k: int = 8, min_brand_m: float | None = None) -> ToolResult:
+        result = self.engine.find_whitespace(area, brand, int(k), float(min_brand_m) if min_brand_m is not None else None)
+        min_brand_m = result["min_brand_m"]
         sites = [_whitespace_summary(site) for _, site in result["sites"].iterrows()]
         markers = [
             _pick_marker(site, f"{site['where']} (fit p{site['dna_fit_percentile']}, {site['nearest_own_m']} m from nearest)", rank)
@@ -152,8 +148,9 @@ class Toolbox:
 
     def profile_site(self, lat: float, lon: float, brand: str | None = None) -> ToolResult:
         profile = self.engine.profile_site(float(lat), float(lon), brand)
+        radius = profile["radius_m"]
         layers = [
-            map_layers.circle_layer("400 m catchment", [dict(lat=lat, lon=lon)]),
+            map_layers.circle_layer(f"{radius:.0f} m catchment", [dict(lat=lat, lon=lon)], radius),
             map_layers.picks_layer("Site", [dict(lat=lat, lon=lon, rank=1, label=profile["corner"])]),
         ]
         if brand:
@@ -164,7 +161,7 @@ class Toolbox:
         coordinates = [(float(lat), float(lon)) for lat, lon in points]
         comparison = self.engine.compare_sites(coordinates, brand)
         layers = [
-            map_layers.circle_layer("Catchments", [dict(lat=lat, lon=lon) for lat, lon in coordinates]),
+            map_layers.circle_layer("Catchments", [dict(lat=lat, lon=lon) for lat, lon in coordinates], self.engine.catchments.radius),
             map_layers.picks_layer(
                 "Sites", [dict(lat=lat, lon=lon, rank=i, label=f"Site {i}") for i, (lat, lon) in enumerate(coordinates, start=1)]
             ),
@@ -186,6 +183,7 @@ class Toolbox:
             who=who,
             brand=brand,
             total_change_pct=result.get("total_change_pct"),
+            radius_km=round(self.engine.market.what_if_radius / 1000, 1),
             impact=[_without(item, ("lat", "lon")) for item in result["impact"][:10]],
             note=result.get("note"),
         )
@@ -221,23 +219,11 @@ class Toolbox:
         return ToolResult(data, chart=charts.sql_chart(frame, kind, x, y, color, title), table=frame)
 
 
-def rounded(value, digits: int = 2):
-    if isinstance(value, dict):
-        return {key: rounded(item, digits) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [rounded(item, digits) for item in value]
-    if isinstance(value, (float, np.floating)):
-        return None if np.isnan(value) else round(float(value), digits)
-    if isinstance(value, np.integer):
-        return int(value)
-    return value
-
-
 def _pick_summary(pick: pd.Series) -> dict:
     return dict(
         rank=int(pick["rank"]),
         where=pick.corner,
-        colonia=pick.colonia.title(),
+        neighbourhood=pick.neighbourhood.title(),
         lat=round(pick.lat, 6),
         lon=round(pick.lon, 6),
         score=round(pick.score, 1),
@@ -250,7 +236,7 @@ def _pick_summary(pick: pd.Series) -> dict:
         robustness=pick.robustness,
         data_confidence=pick.confidence,
         nearest_own_m=int(pick.dist_own_m),
-        competitors_300m=int(pick.competitors_300m),
+        competitors_nearby=int(pick.competitors_nearby),
         drivers=pick.drivers[:3],
     )
 
@@ -258,8 +244,8 @@ def _pick_summary(pick: pd.Series) -> dict:
 def _whitespace_summary(site: pd.Series) -> dict:
     return dict(
         where=site.corner,
-        colonia=site.colonia.title(),
-        alcaldia=site.alcaldia,
+        neighbourhood=site.neighbourhood.title(),
+        district=site.district,
         lat=round(site.lat, 6),
         lon=round(site.lon, 6),
         dna_fit_percentile=int(site.fit_pct * 100),
@@ -271,7 +257,7 @@ def _whitespace_summary(site: pd.Series) -> dict:
 def _lookalike_summary(site: pd.Series) -> dict:
     return dict(
         where=site.corner,
-        colonia=site.colonia.title(),
+        neighbourhood=site.neighbourhood.title(),
         lat=round(site.lat, 6),
         lon=round(site.lon, 6),
         similarity=round(site.similarity, 2),

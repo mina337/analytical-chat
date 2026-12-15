@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nao ideas added</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a short bulletin answering "what did you add from your own suggestions?"
+   IDEA: a central bank bulletin. PICTURE: the 15 s → 4.5 s timing bars for example 5.
+   COLOUR and TYPE: white, ink, deep teal; Libre Caslon titles, Inter body. LAYOUT: answer, the two additions, results, checks, the rest of the list. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8ecec);--muted:light-dark(#5a5f66,#9aa5a7);
+--teal:light-dark(#0b5d63,#5fc1c8);--rule:light-dark(#dfe2e5,#26353a);--soft:light-dark(#f2f6f6,#13201f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);border-bottom:1px solid var(--rule)}.wrap{max-width:1000px;margin:0 auto}
+h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:clamp(24px,3vw,32px);margin-bottom:12px}
+p{max-width:70ch}.muted{color:var(--muted)}
+code{font:14px/1.5 ui-monospace,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font:13.5px/1.55 ui-monospace,Menlo,monospace;background:var(--soft);padding:14px 16px;border-radius:8px;overflow-x:auto;margin:10px 0}
+ul{padding-left:20px}li{margin:6px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.lede{font-size:18px;margin:16px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:28px}
+.kpi{border-top:3px solid var(--teal);padding-top:10px}.kpi b{display:block;font-size:30px;font-weight:600;line-height:1.1}.kpi span{color:var(--muted);font-size:14px}
+</style>
+<header class="band"><div class="wrap">
+  <p class="muted" style="margin:0 0 10px">Data Chat · from our Nao and WrenAI comparison · December 2026</p>
+  <h1>First Nao idea added: shared queries and built-in distance functions</h1>
+  <p class="lede">In “Answers to your questions” we proposed borrowing several ideas from Nao and WrenAI without switching
+  platforms. We started with the one that fixes the slow dashboard from example 5. A dashboard now computes its heavy work
+  once and every chart reads the result, and distance in SQL is a single built-in function.</p>
+  <div class="kpis">
+    <div class="kpi"><b>15 s → 4.5 s</b><span>example 5 (Starbucks whitespace) dashboard</span></div>
+    <div class="kpi"><b>4 lines → 1</b><span>for each “within N metres” condition in SQL</span></div>
+    <div class="kpi"><b>37 / 37</b><span>Data Chat checks pass (Atlas 12 / 12)</span></div>
+  </div>
+</div></header>
+
+<style>.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}</style>
+<section class="band"><div class="wrap grid2">
+  <div>
+    <h2>1. Named queries</h2>
+    <p>From Nao's stories, where each chart points at a query by id. A dashboard can now list <code>queries</code>.
+    Each one runs once, before the charts and KPIs, and every component reads it like a table.</p>
+    <ul>
+      <li>Example 5's catchment and score ran in 7 of its 9 components; now it runs once.</li>
+      <li>Later queries can build on earlier ones, and the agent can query them again after the dashboard is drawn.</li>
+      <li>Shared queries pass the same read-only guard as all SQL.</li>
+      <li>After each render the agent sees how long each component took, so it can find a slow one and share its work.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>2. Distance functions</h2>
+    <p>The fix we described for Q1: built-in <code>dist_m</code> and <code>within_m</code> replace the hand-written
+    degrees-to-metres formula.</p>
+<pre>-- before: bounding box + formula, every time
+on b.lat between a.lat - 0.0046 and a.lat + 0.0046
+ and b.lon between a.lon - 0.0048 and a.lon + 0.0048
+where sqrt(power((a.lat-b.lat)*110574, 2)
+         + power((a.lon-b.lon)*104990, 2)) &lt;= 500
+
+-- now
+on within_m(a.lat, a.lon, b.lat, b.lon, 500)</pre>
+    <ul>
+      <li>Exact great-circle distance, correct at any latitude, not just Mexico City's.</li>
+      <li><code>within_m</code> carries its own bounding box, so joins stay fast.</li>
+    </ul>
+  </div>
+</div></section>
+
+<style>
+.bars{display:grid;gap:12px;margin:18px 0 6px}.bar{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr) 4.5em;gap:12px;align-items:center}
+.track{height:22px;background:var(--soft);border-radius:4px;overflow:hidden}.fill{height:100%;background:var(--teal);border-radius:4px}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+@media(max-width:560px){.bar{grid-template-columns:minmax(0,1fr) 4em}.bar .track{grid-column:1/-1;order:3}}
+</style>
+<section class="band"><div class="wrap">
+  <h2>Example 5, measured</h2>
+  <div class="bars" role="img" aria-label="Example 5 render time: 15 seconds before, 2.8 seconds with a named query, 4.5 seconds with a named query and exact distances">
+    <div class="bar"><span>Before</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="v">15 s</span></div>
+    <div class="bar"><span>Named query</span><div class="track"><div class="fill" style="width:18.7%"></div></div><span class="v">2.8 s</span></div>
+    <div class="bar"><span>+ exact distances (shipped)</span><div class="track"><div class="fill" style="width:30%"></div></div><span class="v">4.5 s</span></div>
+  </div>
+  <p class="muted" style="font-size:14px">Measured on our development machine; the 35 s in our earlier note came from a slower environment.</p>
+  <ul>
+    <li><b>Named query alone:</b> the same rows as before, row for row.</li>
+    <li><b>With exact distances:</b> 15,249 cells pass the 800 m gate instead of 15,226, and the back-test moves from 66.4% to
+    66.2%. The top-10 colonias and their scores are unchanged. Exact maths costs a little time, hence 4.5 s rather than 2.8 s.</li>
+    <li><b>Stable rankings:</b> ties are now broken explicitly, so the top lists and the “top 200 cells” chart no longer
+    change from run to run.</li>
+  </ul>
+</div></section>
+
+<style>
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{color:var(--muted);font-weight:500}td.ok{font-weight:600;color:var(--teal);white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<section class="band"><div class="wrap">
+  <h2>How it was checked</h2>
+  <p>Four new automatic checks against independent ground truth, run with every change. All 37 Data Chat checks and all
+  12 Atlas checks pass.</p>
+  <table class="stack">
+    <thead><tr><th>Check</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><code>dist_m</code> agrees with an independent distance calculation</td><td class="ok">Within 0.01 m</td></tr>
+      <tr><td><code>within_m</code>'s speed-up loses no pairs compared with checking every pair</td><td class="ok">616 vs 616 store pairs within 1 km</td></tr>
+      <tr><td>A named query gives the same numbers as writing the SQL inline</td><td class="ok">Match</td></tr>
+      <tr><td>Named queries refuse writes and names that clash with real tables</td><td class="ok">Both refused</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<style>.list li{margin:10px 0}.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 8px;border-radius:999px;margin-right:6px;white-space:nowrap}
+.done{background:var(--teal);color:var(--bg)}.todo{border:1px solid var(--rule);color:var(--muted)}</style>
+<section class="band" style="border-bottom:0"><div class="wrap">
+  <h2>Where we are on the list</h2>
+  <p>The ideas from “What we would borrow, without switching”:</p>
+  <ul class="list" style="list-style:none;padding:0">
+    <li><span class="tag done">Done</span><b>Named queries</b> (item 5, first half), plus the <code>dist_m</code> / <code>within_m</code> functions from Q1.</li>
+    <li><span class="tag todo">Next</span><b>Method files</b> (item 3 and Q3): customer-defined metrics and formulas as files, with SQL formulas and sandboxed Python methods. Atlas's Huff, catchment, Brand DNA and robustness models become the first library.</li>
+    <li><span class="tag todo">Next</span><b>Context on demand</b> (items 1 and 4): a search tool and per-table context files, so the agent scales past a few tables.</li>
+    <li><span class="tag todo">Next</span><b>Remember what worked</b> (item 2): store confirmed question-and-SQL pairs and reuse similar ones.</li>
+    <li><span class="tag todo">Next</span><b>Saved stories</b> (item 5, second half): dashboards saved by id that refresh without an LLM rewrite.</li>
+    <li><span class="tag todo">Next</span><b>Smaller additions</b> (item 6): query dry-runs, a clarification tool, “ask about this chart”.</li>
+  </ul>
+</div></section>
+
+</body>
+</html>

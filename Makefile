@@ -1,24 +1,40 @@
 PYTHON ?= python3
-RAW ?= data/raw
-STORE ?= data/store
+REGION ?= cdmx
 
-.PHONY: setup data models app eval lint format deploy-hf
+.PHONY: setup fetch-dfw data models app datachat demos eval eval-datachat lint format deploy-hf deploy-page
 
 setup:
 	$(PYTHON) -m pip install -e ".[llm,dev]"
 
+# Downloads Dallas–Fort Worth's public inputs into data/raw/dfw, incl. the infrastructure layers (needs open internet).
+fetch-dfw:
+	$(PYTHON) -m pip install -q overturemaps 2>/dev/null || uv pip install -q --python $(PYTHON) overturemaps
+	$(PYTHON) scripts/fetch_dfw.py
+
+# Any region: make data REGION=dfw (raw files in data/raw/<region>, Mexico City's in data/raw).
 data:
-	$(PYTHON) -m siteagent.build --raw $(RAW) --out $(STORE)
-	$(PYTHON) -m siteagent.pretrain
+	$(PYTHON) -m siteagent.build --region $(REGION)
+	$(PYTHON) -m siteagent.pretrain --region $(REGION)
 
 models:
-	$(PYTHON) -m siteagent.pretrain
+	$(PYTHON) -m siteagent.pretrain --region $(REGION)
 
 app:
 	$(PYTHON) -m streamlit run app.py
 
+datachat:
+	$(PYTHON) -m streamlit run datachat_app.py
+
+# Serves docs/demo over http: interactive maps don't load from file:// pages.
+demos:
+	@echo "Open http://localhost:8000/examples/datachat_map_views.html"
+	$(PYTHON) -m http.server 8000 --directory docs/demo
+
 eval:
-	$(PYTHON) -m evals.run_evals
+	$(PYTHON) -m evals.run_evals --region $(REGION)
+
+eval-datachat:
+	$(PYTHON) -m evals.datachat_evals
 
 lint:
 	$(PYTHON) -m ruff check .
@@ -30,3 +46,7 @@ format:
 
 deploy-hf:
 	$(PYTHON) scripts/deploy_huggingface.py $(SPACE)
+
+# Free static Space with one page (default: the map examples): make deploy-page SPACE=<username>/<space-name>
+deploy-page:
+	$(PYTHON) scripts/deploy_static_page.py $(SPACE)

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data Chat update</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm bulletin to a client: what changed, what it does, how it was checked, what is next.
+   IDEA: a central bank bulletin. PICTURE: the 15 s → 4.5 s timing bars.
+   COLOUR and TYPE: white, ink, one deep teal; Libre Caslon titles, Inter body. LAYOUT: title band, three change sections, checks, next steps. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8ecec);--muted:light-dark(#5a5f66,#9aa5a7);
+--teal:light-dark(#0b5d63,#5fc1c8);--rule:light-dark(#dfe2e5,#26353a);--soft:light-dark(#f2f6f6,#13201f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1000px;margin:0 auto}
+h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3vw,32px);margin-bottom:12px}
+p{max-width:70ch}.muted{color:var(--muted)}a{color:var(--teal)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.head{border-bottom:1px solid var(--rule)}.lede{font-size:18px;margin:16px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:28px}
+.kpi{border-top:3px solid var(--teal);padding-top:10px}.kpi b{display:block;font-size:30px;font-weight:600;line-height:1.1}.kpi span{color:var(--muted);font-size:14px}
+.cta{display:inline-block;margin-top:24px;padding:10px 18px;border:1px solid var(--teal);border-radius:6px;text-decoration:none;font-weight:500}
+</style>
+<header class="band head"><div class="wrap">
+  <p class="muted" style="margin:0 0 10px">Data Chat · update, December 2026</p>
+  <h1>Interactive maps, live maps APIs as agent tools, and dashboards three times faster</h1>
+  <p class="lede">Both requests from the last review are in: every map now renders on real map tiles you can zoom and pan,
+  and the agent calls maps APIs (isochrones, directions, travel times) when a question needs them. We also added the first
+  borrowed idea from Nao: shared queries and built-in distance functions.</p>
+  <div class="kpis">
+    <div class="kpi"><b>All maps</b><span>interactive, on real tiles</span></div>
+    <div class="kpi"><b>4 tools</b><span>isochrone, directions, travel times, geocode</span></div>
+    <div class="kpi"><b>15 s → 4.5 s</b><span>example 5 (Starbucks whitespace) dashboard</span></div>
+    <div class="kpi"><b>37 / 37</b><span>Data Chat checks pass (Atlas 12 / 12)</span></div>
+  </div>
+  <a class="cta" href="https://nextbillion-cdmx-map-examples.static.hf.space/index.html">Open the live map examples →</a>
+</div></header>
+
+<style>
+.change{border-bottom:1px solid var(--rule)}.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+ul{padding-left:20px;margin:8px 0}li{margin:6px 0}
+.box{background:var(--soft);border-radius:8px;padding:18px 20px}.box h3{margin:0 0 8px;font-size:15px;font-weight:600}
+code{font:14px/1.5 ui-monospace,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+ol.flow{counter-reset:s;list-style:none;padding:0;margin:0}ol.flow li{counter-increment:s;padding-left:34px;position:relative;margin:10px 0}
+ol.flow li::before{content:counter(s);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:var(--teal);color:var(--bg);font-size:13px;font-weight:600;display:grid;place-items:center}
+</style>
+<section class="band change"><div class="wrap grid2">
+  <div>
+    <h2>1. Maps you can explore</h2>
+    <p>Every map view now draws on real map tiles, with streets and place names underneath the data. This covers point
+    maps, neighbourhood and postal-code areas, H3 hexagons and the Map tab on charts.</p>
+    <ul>
+      <li>Drag to pan, scroll to zoom, hover for each point's or area's details.</li>
+      <li>The basemap is a setting: free Carto tiles by default, or any provider's style or tiles with an API key.</li>
+      <li>Shared pages always use the keyless basemap, so an API key never leaves the server.</li>
+    </ul>
+  </div>
+  <div class="box">
+    <h3>Where to see it</h3>
+    <p style="margin:0">The <a href="https://nextbillion-cdmx-map-examples.static.hf.space/index.html">map examples page</a>
+    shows five worked dashboards: Starbucks whitespace, pharmacies in Iztapalapa, Oxxo density, internet and schooling,
+    and coffee shops near Plaza Antara.</p>
+  </div>
+</div></section>
+
+<section class="band change"><div class="wrap">
+  <h2>2. Maps APIs as tools the agent calls on demand</h2>
+  <div class="grid2">
+    <div>
+      <p>The agent decides when a question needs a live maps service and calls it like any other tool:</p>
+      <ul>
+        <li><b>Isochrone</b>: the area reachable in N minutes from a point.</li>
+        <li><b>Directions</b>: distance, drive time and the route line through ordered stops.</li>
+        <li><b>Travel times</b>: drive times from one place to many, for “nearest X by drive time”.</li>
+        <li><b>Geocode</b>: places that aren't in the data (malls and shops are looked up in the data first).</li>
+      </ul>
+      <p>The maps layer is provider-agnostic: Google Maps Platform and NextBillion connectors are both built, and it runs on
+      Google today. Without a key, the agent falls back to straight-line distance and says so.</p>
+    </div>
+    <div class="box">
+      <h3>“Show me all coffee shops within a 10 min drive of Plaza Antara”</h3>
+      <ol class="flow">
+        <li>Finds Plaza Antara in the business data.</li>
+        <li>Asks the maps API for the 10-minute drive area.</li>
+        <li>Filters the data to that area in SQL: <code>where coffee and in_zone('antara_10min', lat, lon)</code>.</li>
+        <li>Draws the coffee shops on a map, with the drive area underneath.</li>
+      </ol>
+      <p class="muted" style="margin:10px 0 0;font-size:14px">Counts always come from the data, not the API. The same zones work for any table and question.</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.bars{display:grid;gap:12px;margin:18px 0 6px}.bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.5em;gap:12px;align-items:center}
+.track{height:22px;background:var(--soft);border-radius:4px;overflow:hidden}.fill{height:100%;background:var(--teal);border-radius:4px}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+@media(max-width:560px){.bar{grid-template-columns:minmax(0,1fr) 4em}.bar .track{grid-column:1/-1;order:3}}
+</style>
+<section class="band change"><div class="wrap">
+  <h2>3. Shared queries and distance functions</h2>
+  <p>The first idea borrowed from Nao. A dashboard can now name its heavy work, such as a catchment or a score, once.
+  Every chart and KPI then reads that result instead of recomputing it. New built-in SQL functions <code>dist_m</code>
+  and <code>within_m</code> replace the long hand-written distance formula.</p>
+  <div class="bars" role="img" aria-label="Example 5 render time: 15 seconds before, 2.8 seconds with a shared query, 4.5 seconds with a shared query and exact distances">
+    <div class="bar"><span>Before</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="v">15 s</span></div>
+    <div class="bar"><span>Shared query</span><div class="track"><div class="fill" style="width:18.7%"></div></div><span class="v">2.8 s</span></div>
+    <div class="bar"><span>+ exact distances (shipped)</span><div class="track"><div class="fill" style="width:30%"></div></div><span class="v">4.5 s</span></div>
+  </div>
+  <p class="muted" style="font-size:14px">Example 5, the Starbucks whitespace dashboard, measured on our development machine.</p>
+  <ul>
+    <li>With the shared query alone, results match the original row for row.</li>
+    <li>With exact distances, 15,249 cells pass the 800 m gate instead of 15,226. The back-test moves from 66.4% to 66.2%,
+    and the top-10 colonias and their scores are unchanged.</li>
+    <li>Rankings now break ties explicitly, so the top lists no longer change from run to run.</li>
+    <li>The agent sees each component's query time after every render, so it can spot a slow one and share its work.</li>
+  </ul>
+</div></section>
+
+<style>
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{color:var(--muted);font-weight:500}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<section class="band change"><div class="wrap">
+  <h2>How it was checked</h2>
+  <p>Every change ships with automatic checks against independent ground truth. All 37 Data Chat checks and all 12 Atlas
+  checks pass. The new ones include:</p>
+  <table class="stack">
+    <thead><tr><th>Check</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>A drive-time zone filters SQL exactly as an independent count does</td><td>Match</td></tr>
+      <tr><td>A straight-line zone counts what a separate distance query counts</td><td>80 vs 80 coffee shops</td></tr>
+      <tr><td><code>dist_m</code> agrees with an independent distance calculation</td><td>Within 0.01 m</td></tr>
+      <tr><td><code>within_m</code> loses no pairs to its speed-up</td><td>616 vs 616 store pairs</td></tr>
+      <tr><td>A shared query gives the same numbers as inline SQL</td><td>Match</td></tr>
+      <tr><td>Travel-time results are batched and stored as a table</td><td>30 pairs, 1 unreachable, as expected</td></tr>
+      <tr><td>The API key never appears in errors or shared pages</td><td>Never shown</td></tr>
+      <tr><td>Live calls to Google: geocode, isochrone, directions, travel times</td><td>All four work</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<style>.next li{margin:8px 0}</style>
+<section class="band"><div class="wrap">
+  <h2>Next steps</h2>
+  <ul class="next">
+    <li><b>Drive-time example.</b> Google's 10-minute isochrone for Plaza Antara came back smaller than its own drive
+    times suggest. We are checking it before the drive-time version goes on the examples page; until then that example
+    uses a 2 km straight-line radius.</li>
+    <li><b>Live chat app.</b> A hosted version where you can ask your own questions, including travel-time ones.</li>
+    <li><b>More from Nao.</b> Method files (customer-defined metrics and formulas), finding context on demand, remembering
+    question-and-SQL pairs that worked, and saved stories that refresh.</li>
+  </ul>
+  <p class="muted" style="font-size:14px;margin-top:24px">Data: INEGI DENUE 05/2026 and Censo 2020 (open data). Map tiles © OpenStreetMap contributors © CARTO.</p>
+</div></section>
+
+</body>
+</html>

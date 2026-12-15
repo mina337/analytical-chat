@@ -1,14 +1,17 @@
-"""Builds the city-wide feature store from raw INEGI DENUE, Censo 2020 and (optional) OSM extracts.
+"""Builds a region's feature store. This module builds Mexico City from raw INEGI DENUE, Censo 2020 and (optional)
+OSM extracts; another region is built by siteagent/build_<region>.py, which writes the same tables.
 
-Outputs in data/store/: businesses.parquet, blocks.parquet, micro.parquet (H3 res-10 cells with summed layers)
+Outputs in the region's store: businesses.parquet, blocks.parquet, micro.parquet (H3 res-10 cells with summed layers)
 and osm_*.parquet where OSM extracts exist.
 
-    python -m siteagent.build --raw data/raw --out data/store
+    python -m siteagent.build                     Mexico City: data/raw → data/store
+    python -m siteagent.build --region dfw        Dallas–Fort Worth: data/raw/dfw → its store
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib
 import io
 import json
 import re
@@ -19,7 +22,7 @@ import h3
 import numpy as np
 import pandas as pd
 
-from .store import CDMX_LAT_RANGE, CDMX_LON_RANGE
+from .region import Region, load_region
 
 DENUE_ZIP = "denue_09_csv.zip"
 CENSUS_ZIP = "ageb_mza_urbana_09_cpv2020_csv.zip"
@@ -27,6 +30,7 @@ OSM_POIS = "osm_06000.json"
 OSM_STREETS = "osm_streets_06000.json"
 DATA_MEMBER = r"conjunto_de_datos/.*\.csv$"
 SOURCE_NOTE = "INEGI DENUE 05/2026 + Censo 2020 (AGEB/manzana) + OSM 06000"
+CALIBRATION_REGION = "cdmx"
 
 BRANDS = {
     "Starbucks": r"STARBUCKS",
@@ -116,14 +120,34 @@ MICRO_CENSUS_SUMS = ["pobtot", "p_15ymas", "school_x", "p15_w", "vivpar_hab", "v
 FULL_PRECISION = ("lat", "lon", "school_x")
 OSM_KEYS = ("shop", "amenity", "tourism", "railway", "highway", "public_transport", "leisure")
 
+INFRASTRUCTURE_DIR = "infrastructure"  # site-grid inputs (warehouse and data-center layers), built by build_sites.py
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--raw", default="data/raw")
-    parser.add_argument("--out", default="data/store")
+    parser.add_argument("--region", default=CALIBRATION_REGION)
+    parser.add_argument("--raw", help="raw inputs; default data/raw, or data/raw/<region> for other regions")
+    parser.add_argument("--out", help="default: the region's store folder")
+    parser.add_argument("--sites-only", action="store_true", help="rebuild only the site grid (warehouse / data-center layers)")
     arguments = parser.parse_args()
-    raw, out = Path(arguments.raw), Path(arguments.out)
+    region = load_region(arguments.region)
+    default_raw = Path("data/raw") if region.key == CALIBRATION_REGION else Path("data/raw") / region.key
+    raw, out = Path(arguments.raw or default_raw), Path(arguments.out or region.store_dir)
     out.mkdir(parents=True, exist_ok=True)
+    if not arguments.sites_only:
+        build_region(raw, out, region)
+    if (raw / INFRASTRUCTURE_DIR).exists():
+        importlib.import_module("siteagent.build_sites").build(raw, out, region)
+
+
+def build_region(raw: Path, out: Path, region: Region) -> None:
+    if region.key == CALIBRATION_REGION:
+        build_cdmx(raw, out)
+    else:
+        importlib.import_module(f"siteagent.build_{region.key}").build(raw, out, region)
+
+
+def build_cdmx(raw: Path, out: Path) -> None:
     businesses = build_businesses(raw)
     print("businesses", len(businesses), "brands tagged", (businesses.brand != "").sum())
     blocks = build_blocks(raw, businesses)
@@ -142,7 +166,8 @@ def build_businesses(raw: Path) -> pd.DataFrame:
     frame["lat"] = pd.to_numeric(frame.pop("latitud"), errors="coerce")
     frame["lon"] = pd.to_numeric(frame.pop("longitud"), errors="coerce")
     frame = frame.dropna(subset=["lat", "lon"])
-    frame = frame[frame.lat.between(*CDMX_LAT_RANGE) & frame.lon.between(*CDMX_LON_RANGE)]
+    region = load_region(CALIBRATION_REGION)
+    frame = frame[frame.lat.between(*region.lat_range) & frame.lon.between(*region.lon_range)]
     frame["cp"] = frame.pop("cod_postal").fillna("").str.strip().str.zfill(5)
     frame["workers"] = frame.pop("per_ocu").map(WORKERS_BY_BAND).fillna(3).astype("int16")
     frame["year"] = pd.to_numeric(frame.pop("fecha_alta").str[:4], errors="coerce").astype("Int16")
@@ -153,8 +178,8 @@ def build_businesses(raw: Path) -> pd.DataFrame:
     frame["brand"] = _brands_of(upper_names, frame["code"])
     frame["coffee"] = (frame["category"] == "cafe") & upper_names.str.contains(COFFEE_NAME, regex=True)
     frame["transit"] = frame["code"].map(TRANSIT_CODES).fillna("")
-    frame["h9"] = _cells(frame, 9)
-    frame["h10"] = _cells(frame, 10)
+    frame["h9"] = h3_cells(frame, 9)
+    frame["h10"] = h3_cells(frame, 10)
     return frame.reset_index(drop=True)
 
 
@@ -177,19 +202,19 @@ def build_blocks(raw: Path, businesses: pd.DataFrame) -> pd.DataFrame:
     census = census.dropna(subset=["lat"])
     blocks = census.rename(columns=str.lower)
     blocks = blocks.loc[:, ~blocks.columns.duplicated()][BLOCK_COLUMNS].copy()
-    blocks["h10"] = _cells(blocks, 10)
+    blocks["h10"] = h3_cells(blocks, 10)
     return blocks.reset_index(drop=True)
 
 
 def build_micro(businesses: pd.DataFrame, blocks: pd.DataFrame) -> pd.DataFrame:
-    micro = _business_layers(businesses).join(_census_layers(blocks), how="outer").fillna(0)
+    micro = business_layers(businesses).join(census_layers(blocks), how="outer").fillna(0)
     micro.index.name = "h10"
     micro = micro.reset_index()
     centres = np.array([h3.cell_to_latlng(cell) for cell in micro.h10])
     micro["lat"], micro["lon"] = centres[:, 0], centres[:, 1]
     micro["h9"] = [h3.cell_to_parent(cell, 9) for cell in micro.h10]
     for column in ["alcaldia", "colonia", "cp"]:
-        dominant = businesses.groupby("h10")[column].agg(_most_frequent)
+        dominant = businesses.groupby("h10")[column].agg(most_frequent)
         micro[column] = micro.h10.map(dominant).fillna("")
     for column in micro.columns:
         if micro[column].dtype == float and column not in FULL_PRECISION:
@@ -224,7 +249,7 @@ def category_of(code: str) -> str:
     return "office" if code[:2] in OFFICE_SECTORS else "other"
 
 
-def _business_layers(businesses: pd.DataFrame) -> pd.DataFrame:
+def business_layers(businesses: pd.DataFrame) -> pd.DataFrame:
     by_cell = businesses.groupby("h10")
     layers = pd.DataFrame(
         {
@@ -244,13 +269,21 @@ def _business_layers(businesses: pd.DataFrame) -> pd.DataFrame:
     return layers.join(categories, how="outer")
 
 
-def _census_layers(blocks: pd.DataFrame) -> pd.DataFrame:
+def census_layers(blocks: pd.DataFrame) -> pd.DataFrame:
     has_schooling = blocks.graproes.notna()
     weighted = blocks.assign(
         school_x=blocks.graproes * blocks.p_15ymas.where(has_schooling),
         p15_w=blocks.p_15ymas.where(has_schooling),
     )
     return weighted.groupby("h10")[MICRO_CENSUS_SUMS].sum(min_count=1)
+
+
+def h3_cells(frame: pd.DataFrame, resolution: int) -> list[str]:
+    return [h3.latlng_to_cell(lat, lon, resolution) for lat, lon in zip(frame.lat, frame.lon)]
+
+
+def most_frequent(values: pd.Series) -> str:
+    return values.value_counts().index[0] if len(values.dropna()) else ""
 
 
 def _brands_of(upper_names: pd.Series, codes: pd.Series) -> pd.Series:
@@ -272,14 +305,6 @@ def _csv_from_zip(path: Path, **read_options) -> pd.DataFrame:
         member = next(name for name in archive.namelist() if re.search(DATA_MEMBER, name))
         with archive.open(member) as handle:
             return pd.read_csv(io.TextIOWrapper(handle, encoding="latin-1"), dtype=str, **read_options)
-
-
-def _cells(frame: pd.DataFrame, resolution: int) -> list[str]:
-    return [h3.latlng_to_cell(lat, lon, resolution) for lat, lon in zip(frame.lat, frame.lon)]
-
-
-def _most_frequent(values: pd.Series) -> str:
-    return values.value_counts().index[0] if len(values.dropna()) else ""
 
 
 def _osm_key(tags: dict) -> str:
