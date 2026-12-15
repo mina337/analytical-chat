@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pyarrow.parquet as pq
+
 from .features import CATCHMENT_RADIUS_M
 from .ranking import DEFAULT_MIN_BRAND_M, DEFAULT_WHITESPACE_MIN_BRAND_M, FACTORS
 from .region import Region
@@ -9,13 +11,6 @@ from .usecases import use_cases
 MICRO_COLUMNS = [
     "h10", "h9", "lat", "lon", "district", "neighbourhood", "postal_code", "units", "workers", "office_workers", "coffee",
     "pobtot", "vivpar_hab", "vph_autom", "vph_inter", "n_hotel", "n_culture",
-]  # fmt: skip
-SITE_COLUMNS = [
-    "h8", "lat", "lon", "county", "city", "zip", "residents", "households", "residents_per_km2", "households_20min", "jobs",
-    "warehouse_jobs", "warehouse_jobs_5km", "logistics_workers_30min", "km_to_interchange", "km_to_intermodal",
-    "km_to_airport", "km_to_substation", "km_to_transmission", "km_to_data_center", "km_to_exchange", "data_centers_15km",
-    "industrial_share", "flood_share", "flood_frequency", "storm_frequency", "heat_frequency", "nri_risk_score",
-    "logistics_places", "data_centers",
 ]  # fmt: skip
 INFRASTRUCTURE_KINDS = "substation, power_plant, data_center, exchange, intermodal, airport, interchange"
 LATITUDE = {"type": "number"}
@@ -28,7 +23,7 @@ def tool_specs(region: Region) -> list[dict]:
     brand = {"type": "string", "description": region.brand_hint}
     specs = _specs(area, brand, region)
     if has_site_grid(region):
-        specs += _use_case_specs(area)
+        specs += _use_case_specs(area, region)
     return specs
 
 
@@ -42,10 +37,14 @@ def sql_tables(region: Region) -> str:
     tables = f"businesses({businesses}); micro({micro},...); blocks(lat,lon,pobtot,vph_autom,vivpar_hab,...)"
     if has_site_grid(region):
         tables += (
-            f"; sites({','.join(SITE_COLUMNS)}) = one row per H3 res-8 hexagon (~0.74 km²) of the whole region"
-            f"; infrastructure(kind,name,lat,lon,kv,operator,county) with kind in ({INFRASTRUCTURE_KINDS})"
+            f"; sites({','.join(_columns(region, 'sites'))}) = one row per H3 res-8 hexagon (~0.74 km²) of the whole region"
+            f"; infrastructure({','.join(_columns(region, 'infrastructure'))}) with kind in ({INFRASTRUCTURE_KINDS})"
         )
     return tables
+
+
+def _columns(region: Region, table: str) -> list[str]:
+    return pq.read_schema(region.store_dir / f"{table}.parquet").names
 
 
 def _metres(region: Region, calibrated: float) -> str:
@@ -175,19 +174,17 @@ def _specs(area: dict, brand: dict, region: Region) -> list[dict]:
     ]
 
 
-def _use_case_specs(area: dict) -> list[dict]:
+def _use_case_specs(area: dict, region: Region) -> list[dict]:
     """Tools for the non-retail use cases, all on the shared site grid."""
-    keys = list(use_cases())
-    case = {"type": "string", "enum": keys, "description": "; ".join(f"{key}: {value.summary}" for key, value in use_cases().items())}
-    criteria_keys = sorted({criterion.key for value in use_cases().values() for criterion in value.criteria})
+    cases = use_cases(region.key)
+    case = {"type": "string", "enum": list(cases), "description": "; ".join(f"{key}: {value.summary}" for key, value in cases.items())}
+    criteria_keys = sorted({criterion.key for value in cases.values() for criterion in value.criteria})
     return [
         _tool(
             "rank_locations",
             "Rank sites for a non-retail use case (warehouse, distribution center, data center) in an area, on the region's "
             "site grid (H3 res-8 hexagons, empty land included). Score = weighted criteria, each scored against the whole region "
-            "(households and labour within a drive, freeway exits, rail intermodal, ≥138 kV substations and lines, data-center "
-            "ecosystem, industrial land, FEMA flood and storm frequency, a learned fit to where such sites already are). Hard gates "
-            "remove flood-zone, dense or badly connected hexagons. Returns robustness (probability a pick stays top-k as weights vary).",
+            f"{region.site_layers} Returns robustness (probability a pick stays top-k as weights vary).",
             {
                 "use_case": case,
                 "area": area,

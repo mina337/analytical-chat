@@ -1,0 +1,522 @@
+{
+ "table": "sites",
+ "rows": 1767,
+ "description": "",
+ "hints": [],
+ "columns": [
+  {
+   "name": "h8",
+   "type": "VARCHAR",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1862,
+   "top_values": [
+    [
+     "8849864807fffff",
+     1
+    ],
+    [
+     "8849864815fffff",
+     1
+    ],
+    [
+     "8849864817fffff",
+     1
+    ],
+    [
+     "8849864821fffff",
+     1
+    ],
+    [
+     "8849864829fffff",
+     1
+    ]
+   ]
+  },
+  {
+   "name": "lat",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1724,
+   "range": [
+    19.050871182477422,
+    19.590351325982347
+   ]
+  },
+  {
+   "name": "lon",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1887,
+   "range": [
+    -99.36142232685923,
+    -98.94695128019161
+   ]
+  },
+  {
+   "name": "alcaldia",
+   "type": "VARCHAR",
+   "description": "",
+   "null_share": 0,
+   "distinct": 15,
+   "top_values": [
+    [
+     "Tlalpan",
+     373
+    ],
+    [
+     "Milpa Alta",
+     353
+    ],
+    [
+     "Iztapalapa",
+     134
+    ],
+    [
+     "Xochimilco",
+     132
+    ],
+    [
+     "Álvaro Obregón",
+     115
+    ]
+   ]
+  },
+  {
+   "name": "ground_zone",
+   "type": "BIGINT",
+   "description": "",
+   "null_share": 0,
+   "distinct": 3,
+   "range": [
+    1,
+    3
+   ]
+  },
+  {
+   "name": "colonia",
+   "type": "VARCHAR",
+   "description": "",
+   "null_share": 0,
+   "distinct": 752,
+   "top_values": [
+    [
+     "SANTA MARTHA COSALAN",
+     109
+    ],
+    [
+     "PARRES EL GUARDA",
+     69
+    ],
+    [
+     "SAN MIGUEL TOPILEJO",
+     55
+    ],
+    [
+     "LA CIMA",
+     46
+    ],
+    [
+     "LLANO DE CANTIMPLORA",
+     45
+    ]
+   ]
+  },
+  {
+   "name": "cp",
+   "type": "VARCHAR",
+   "description": "",
+   "null_share": 0,
+   "distinct": 562,
+   "top_values": [
+    [
+     "12000",
+     121
+    ],
+    [
+     "14500",
+     118
+    ],
+    [
+     "14710",
+     103
+    ],
+    [
+     "14900",
+     77
+    ],
+    [
+     "12900",
+     55
+    ]
+   ]
+  },
+  {
+   "name": "area_km2",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1777,
+   "range": [
+    0.8485704184023967,
+    0.8518857688887167
+   ]
+  },
+  {
+   "name": "residents",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1007,
+   "range": [
+    -0.0,
+    32809.0
+   ]
+  },
+  {
+   "name": "households",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 956,
+   "range": [
+    -0.0,
+    9340.0
+   ]
+  },
+  {
+   "name": "residents_per_km2",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1005,
+   "range": [
+    -0.0,
+    38552.0
+   ]
+  },
+  {
+   "name": "households_20min",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1516,
+   "range": [
+    -0.0,
+    658882.0
+   ]
+  },
+  {
+   "name": "logistics_workers_30min",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1699,
+   "range": [
+    -0.0,
+    2283422.0
+   ]
+  },
+  {
+   "name": "jobs",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 952,
+   "range": [
+    -0.0,
+    44819.0
+   ]
+  },
+  {
+   "name": "warehouse_jobs",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 135,
+   "range": [
+    -0.0,
+    1461.0
+   ]
+  },
+  {
+   "name": "warehouse_jobs_5km",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 880,
+   "range": [
+    -0.0,
+    11252.0
+   ]
+  },
+  {
+   "name": "km_to_interchange",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1192,
+   "range": [
+    0.07,
+    25.24
+   ]
+  },
+  {
+   "name": "km_to_intermodal",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1399,
+   "range": [
+    0.33,
+    48.25
+   ]
+  },
+  {
+   "name": "km_to_airport",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1397,
+   "range": [
+    0.38,
+    42.76
+   ]
+  },
+  {
+   "name": "km_to_substation",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 947,
+   "range": [
+    0.07,
+    21.52
+   ]
+  },
+  {
+   "name": "km_to_transmission",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 578,
+   "range": [
+    0.02,
+    10.46
+   ]
+  },
+  {
+   "name": "km_to_data_center",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1321,
+   "range": [
+    0.01,
+    34.57
+   ]
+  },
+  {
+   "name": "km_to_exchange",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 1411,
+   "range": [
+    0.01,
+    44.21
+   ]
+  },
+  {
+   "name": "data_centers_15km",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 11,
+   "range": [
+    -0.0,
+    10.0
+   ]
+  },
+  {
+   "name": "industrial_share",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 18,
+   "range": [
+    -0.0,
+    0.592
+   ]
+  },
+  {
+   "name": "open_space_share",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 50,
+   "range": [
+    -0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "flood_frequency",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 29,
+   "range": [
+    -0.0,
+    10.33
+   ]
+  },
+  {
+   "name": "storm_frequency",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 113,
+   "range": [
+    -0.0,
+    68.6
+   ]
+  },
+  {
+   "name": "subsidence_cm_per_year",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 4,
+   "range": [
+    -0.0,
+    25.5
+   ]
+  },
+  {
+   "name": "logistics_places",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 21,
+   "range": [
+    -0.0,
+    154.0
+   ]
+  },
+  {
+   "name": "data_centers",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 3,
+   "range": [
+    -0.0,
+    2.0
+   ]
+  }
+ ],
+ "sample": [
+  {
+   "h8": "88499580bbfffff",
+   "lat": 19.268238436261466,
+   "lon": -99.06798135169672,
+   "alcaldia": "Xochimilco",
+   "ground_zone": 3,
+   "colonia": "SAN GREGORIO ATLAPULCO",
+   "cp": "16600",
+   "area_km2": 0.8499611270747918,
+   "residents": 0.0,
+   "households": 0.0,
+   "residents_per_km2": 0.0,
+   "households_20min": 244502.0,
+   "logistics_workers_30min": 1074425.0,
+   "jobs": 0.0,
+   "warehouse_jobs": 0.0,
+   "warehouse_jobs_5km": 75.0,
+   "km_to_interchange": 8.77,
+   "km_to_intermodal": 25.36,
+   "km_to_airport": 18.59,
+   "km_to_substation": 3.86,
+   "km_to_transmission": 3.16,
+   "km_to_data_center": 10.39,
+   "km_to_exchange": 23.14,
+   "data_centers_15km": 1.0,
+   "industrial_share": 0.0,
+   "open_space_share": 0.0,
+   "flood_frequency": 0.0,
+   "storm_frequency": 6.6,
+   "subsidence_cm_per_year": 15.5,
+   "logistics_places": 0.0,
+   "data_centers": 0.0
+  },
+  {
+   "h8": "8849958e3bfffff",
+   "lat": 19.324728234983393,
+   "lon": -99.03884451524704,
+   "alcaldia": "Iztapalapa",
+   "ground_zone": 1,
+   "colonia": "DESARROLLO URBANO QUETZALCOATL",
+   "cp": "09700",
+   "area_km2": 0.8500216026100542,
+   "residents": 26917.0,
+   "households": 6732.0,
+   "residents_per_km2": 31666.3,
+   "households_20min": 430306.0,
+   "logistics_workers_30min": 1375796.0,
+   "jobs": 3620.0,
+   "warehouse_jobs": 0.0,
+   "warehouse_jobs_5km": 943.0,
+   "km_to_interchange": 8.64,
+   "km_to_intermodal": 21.46,
+   "km_to_airport": 12.77,
+   "km_to_substation": 3.75,
+   "km_to_transmission": 1.09,
+   "km_to_data_center": 5.09,
+   "km_to_exchange": 23.46,
+   "data_centers_15km": 1.0,
+   "industrial_share": 0.0,
+   "open_space_share": 0.02,
+   "flood_frequency": 0.33,
+   "storm_frequency": 4.6,
+   "subsidence_cm_per_year": 0.0,
+   "logistics_places": 0.0,
+   "data_centers": 0.0
+  },
+  {
+   "h8": "8849958ec5fffff",
+   "lat": 19.330675627215445,
+   "lon": -99.06286091111954,
+   "alcaldia": "Iztapalapa",
+   "ground_zone": 2,
+   "colonia": "PRESIDENTES DE MÉXICO",
+   "cp": "09740",
+   "area_km2": 0.8501954001276333,
+   "residents": 22029.0,
+   "households": 5918.0,
+   "residents_per_km2": 25910.5,
+   "households_20min": 481137.0,
+   "logistics_workers_30min": 1678603.0,
+   "jobs": 3017.0,
+   "warehouse_jobs": 0.0,
+   "warehouse_jobs_5km": 1447.0,
+   "km_to_interchange": 6.34,
+   "km_to_intermodal": 20.06,
+   "km_to_airport": 11.68,
+   "km_to_substation": 1.15,
+   "km_to_transmission": 0.17,
+   "km_to_data_center": 3.48,
+   "km_to_exchange": 20.86,
+   "data_centers_15km": 1.0,
+   "industrial_share": 0.0,
+   "open_space_share": 0.0,
+   "flood_frequency": 0.67,
+   "storm_frequency": 4.8,
+   "subsidence_cm_per_year": 6.0,
+   "logistics_places": 0.0,
+   "data_centers": 0.0
+  }
+ ]
+}

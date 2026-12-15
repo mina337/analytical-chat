@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import html
 import json
+from dataclasses import dataclass
 
 import plotly.io as pio
 from plotly.offline import get_plotlyjs, get_plotlyjs_version
@@ -23,6 +24,22 @@ _RESIZE_SCRIPT = (
     "const tabs=[...card.querySelectorAll('.tab')],panes=[...card.querySelectorAll('.pane')],i=tabs.indexOf(b);"
     "tabs.forEach((t,j)=>t.classList.toggle('on',j===i));panes.forEach((p,j)=>p.classList.toggle('on',j===i));"
     "panes[i].querySelectorAll('.js-plotly-plot').forEach(p=>Plotly.Plots.resize(p));});"
+)
+
+_SWITCH_SCRIPT = (
+    "(()=>{const groups=[...document.querySelectorAll('#groups .opt')],tabs=[...document.querySelectorAll('#tabs .opt')];"
+    "const state={group:groups[0].dataset.group,tab:tabs[0].dataset.tab};"
+    "const fromHash=()=>{const [g,t]=location.hash.slice(1).split('/');if(groups.some(b=>b.dataset.group===g))state.group=g;"
+    "if(tabs.some(b=>b.dataset.tab===t))state.tab=t;};"
+    "const show=()=>{groups.forEach(b=>b.classList.toggle('on',b.dataset.group===state.group));"
+    "tabs.forEach(b=>{b.classList.toggle('on',b.dataset.tab===state.tab);"
+    "b.hidden=!document.querySelector(`section.choice[data-group='${state.group}'][data-tab='${b.dataset.tab}']`);});"
+    "document.querySelectorAll('section.choice').forEach(s=>{const on=s.dataset.group===state.group&&s.dataset.tab===state.tab;"
+    "s.classList.toggle('on',on);if(on)s.querySelectorAll('.js-plotly-plot').forEach(p=>Plotly.Plots.resize(p));});"
+    "history.replaceState(null,'',`#${state.group}/${state.tab}`);};"
+    "groups.forEach(b=>b.onclick=()=>{state.group=b.dataset.group;show();});"
+    "tabs.forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;show();window.scrollTo({top:0});});"
+    "window.addEventListener('hashchange',()=>{fromHash();show();});fromHash();show();})();"
 )
 
 
@@ -48,6 +65,35 @@ def gallery_html(title: str, intro_html: str, dashboards: list[list[dict]], embe
     )
     body = f'<header class="dash">{intro_html}</header><nav class="jump"><div>{links}</div></nav>{sections}'
     return _page(html.escape(title), body, embed_plotly)
+
+
+@dataclass(frozen=True)
+class Choice:
+    """One option of a switcher page: a region (group) holding dashboards, one per tab."""
+
+    key: str
+    label: str
+    intro_html: str = ""
+    tabs: tuple[tuple[str, str, list[dict]], ...] = ()
+
+
+def switcher_html(title: str, intro_html: str, groups: list[Choice], embed_plotly: bool = True,
+                  basemap: Basemap = DEFAULT_BASEMAP) -> str:  # fmt: skip
+    """Dashboards chosen with two switches, e.g. region × use case: one is shown at a time, and the link (#group/tab)
+    opens the same view. Groups share tab keys so switching group keeps the tab."""
+    group_buttons = "".join(f'<button class="opt" data-group="{choice.key}">{html.escape(choice.label)}</button>' for choice in groups)
+    tab_labels = {key: label for choice in groups for key, label, _ in choice.tabs}
+    tab_buttons = "".join(f'<button class="opt" data-tab="{key}">{html.escape(label)}</button>' for key, label in tab_labels.items())
+    sections = "".join(
+        f'<section class="choice" data-group="{choice.key}" data-tab="{key}">'
+        f'<div class="dash group-intro">{choice.intro_html}</div><main class="dash">{_dashboard_body(Surface(messages), basemap)}</main>'
+        "</section>"
+        for choice in groups
+        for key, _, messages in choice.tabs
+    )
+    switches = f'<div class="switch" id="groups">{group_buttons}</div><div class="switch" id="tabs">{tab_buttons}</div>'
+    body = f'<header class="dash">{intro_html}</header><nav class="jump picker"><div>{switches}</div></nav>{sections}'
+    return _page(html.escape(title), body, embed_plotly).replace("</body>", f"<script>{_SWITCH_SCRIPT}</script></body>")
 
 
 def _page(title: str, body: str, embed_plotly: bool) -> str:
@@ -237,4 +283,10 @@ nav.jump a{{flex:none;max-width:280px;overflow:hidden;text-overflow:ellipsis;whi
 text-decoration:none;background:{SURFACE};border:1px solid {GRID};border-radius:999px;padding:4px 12px}}
 header.dash{{padding-bottom:8px}} header.dash p{{color:{TEXT_SECONDARY};max-width:860px;line-height:1.55}}
 main.dash+main.dash{{border-top:1px solid {GRID}}} main.dash[id]{{scroll-margin-top:52px}}
+section.choice{{display:none}} section.choice.on{{display:block}} .group-intro{{padding-bottom:0}} .group-intro:empty{{display:none}}
+.group-intro p{{color:{TEXT_SECONDARY};max-width:860px;line-height:1.55;margin:0}}
+nav.picker div{{flex-wrap:wrap;gap:10px;align-items:center}}
+.switch{{display:flex;gap:2px;background:#e8e7e2;border-radius:999px;padding:3px}}
+.opt{{border:0;background:none;font:inherit;font-size:13px;color:{TEXT_SECONDARY};padding:5px 14px;border-radius:999px;cursor:pointer}}
+.opt.on{{background:{SURFACE};color:{TEXT_PRIMARY};font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.1)}} .opt[hidden]{{display:none}}
 """

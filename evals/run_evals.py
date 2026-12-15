@@ -3,6 +3,7 @@ the tool output match an independent ground-truth query or invariant).
 
     python -m evals.run_evals                       offline planner, deterministic, Mexico City
     python -m evals.run_evals --region dfw          another region's golden questions
+    python -m evals.run_evals --suite sites         Mexico City's warehouse and data-center use cases
     python -m evals.run_evals --provider anthropic  LLM; also checks the answer cites the right numbers
 """
 
@@ -40,23 +41,27 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--provider", default="offline")
     parser.add_argument("--region", default="cdmx")
+    parser.add_argument("--suite", default="", help="another question set of the region: evals/golden_<region>_<suite>.py")
     parser.add_argument("--store", help="read the region's data from another folder (e.g. a test build)")
     arguments = parser.parse_args()
     provider, region = arguments.provider, load_region(arguments.region)
     region = region.with_store(arguments.store) if arguments.store else region
-    cases = cases_for(region.key)
+    cases = cases_for(region.key, arguments.suite)
     toolbox = Toolbox(region=region)
     agent = Agent(toolbox, provider=provider)
     rows = [run_case(case, toolbox, agent) for case in cases]
     passed = sum(row["passed"] for row in rows)
     print(f"\n{passed}/{len(cases)} passed ({provider}, {region.name})")
-    suffix = "" if region.key == "cdmx" else f"_{region.key}"
+    suffix = "".join(f"_{part}" for part in (region.key, arguments.suite) if part and part != "cdmx")
     (RESULTS_DIR / f"last_run_{provider}{suffix}.json").write_text(json.dumps(rows, indent=1, default=str))
     sys.exit(0 if passed == len(cases) else 1)
 
 
-def cases_for(region_key: str) -> list[Case]:
-    """Mexico City's cases live here; another region's live in evals/golden_<region>.py as CASES."""
+def cases_for(region_key: str, suite: str = "") -> list[Case]:
+    """Mexico City's cases live here; another region's live in evals/golden_<region>.py as CASES, and another suite of a
+    region in evals/golden_<region>_<suite>.py."""
+    if suite:
+        return importlib.import_module(f"evals.golden_{region_key}_{suite}").CASES
     if region_key == "cdmx":
         return CASES
     return importlib.import_module(f"evals.golden_{region_key}").CASES

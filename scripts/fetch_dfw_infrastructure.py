@@ -64,18 +64,20 @@ def fetch_once(target: Path, download) -> None:
     print(f"saved {target.name} ({target.stat().st_size / 1e6:.1f} MB)")
 
 
-def fetch_overture(kind: str, target: Path) -> None:
-    """Overture Maps rather than the Overpass API: one static file per release, no busy public server in the way."""
+def fetch_overture(kind: str, target: Path, box: tuple[float, float, float, float] = (SOUTH, WEST, NORTH, EAST)) -> None:
+    """Overture Maps rather than the Overpass API: one static file per release, no busy public server in the way.
+    box is (south, west, north, east)."""
     if target.exists():
         print(f"have {target.name}")
         return
-    print(f"downloading Overture {kind} for the DFW box…", flush=True)
-    bbox = f"--bbox={WEST},{SOUTH},{EAST},{NORTH}"
+    south, west, north, east = box
+    print(f"downloading Overture {kind} for {south},{west} – {north},{east}…", flush=True)
+    bbox = f"--bbox={west},{south},{east},{north}"
     subprocess.run([overture_downloader(), "download", bbox, "-f", "geoparquet", f"--type={kind}", "-o", str(target)], check=True)
 
 
 def peeringdb_facilities() -> list[dict]:
-    facilities = _json(urllib.request.Request(PEERINGDB_URL, headers=USER_AGENT))["data"]
+    facilities = get_json(urllib.request.Request(PEERINGDB_URL, headers=USER_AGENT))["data"]
     return [facility for facility in facilities if _inside_box(facility.get("latitude"), facility.get("longitude"))]
 
 
@@ -119,7 +121,7 @@ def _arcgis_features(url: str, parameters: dict, page: int) -> list[dict]:
     features, offset = [], 0
     while True:
         query = {"where": "1=1", **parameters, "outSR": "4326", "f": "json", "resultOffset": offset, "resultRecordCount": page}
-        batch = _json(urllib.request.Request(f"{url}?{urllib.parse.urlencode(query)}", headers=USER_AGENT))
+        batch = get_json(urllib.request.Request(f"{url}?{urllib.parse.urlencode(query)}", headers=USER_AGENT))
         if "error" in batch:
             sys.exit(f"{url}: {batch['error']}")
         features.extend(batch.get("features", []))
@@ -142,7 +144,7 @@ def _inside_box(lat, lon) -> bool:
     return lat is not None and lon is not None and SOUTH <= lat <= NORTH and WEST <= lon <= EAST
 
 
-def _json(request: urllib.request.Request, timeout: float = 180):
+def get_json(request: urllib.request.Request, timeout: float = 180):
     for attempt in range(RETRIES):
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:

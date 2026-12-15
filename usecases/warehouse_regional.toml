@@ -5,7 +5,7 @@ name = "Regional distribution center"
 short_name = "regional DC"
 summary = "Large-format distribution center: interstate and rail-intermodal access, logistics labour pool, existing logistics cluster, cheap open land."
 spacing_km = 8
-aliases = ["distribution center", "distribution centre", "regional dc", "fulfillment center", "fulfilment centre", "warehouse", "logistics"]
+aliases = ["distribution center", "distribution centre", "regional dc", "fulfillment center", "fulfilment centre", "warehouse", "logistics", "centro de distribución", "cedis", "almacén", "bodega"]
 pattern = "warehouse"
 landmarks = ["interchange", "intermodal", "airport"]
 not_measured = ["land price and parcel size", "zoning and permitting", "real drive times and truck congestion (straight-line distance x 1.3 is used)", "rents and vacancy", "tax incentives"]
@@ -75,3 +75,87 @@ label = "within 8 km of a freeway exit"
 feature = "residents_per_km2"
 max = 2000
 label = "room for a large building (under 2,000 residents/km²)"
+
+# Mexico City: freight rail arrives at the northern yards (Pantaco, Ferrovalle); lakebed ground sinks under heavy slabs.
+[regions.cdmx]
+summary = "Large-format distribution center: freeway and rail-yard access, labour pool, existing freight cluster, open land, low flooding and subsidence."
+spacing_km = 5
+not_measured = ["land price and parcel size", "land-use zoning (uso de suelo) and permits", "real drive times and congestion (straight-line distance x 1.3 at 25 km/h is used)", "truck-hour and Hoy No Circula restrictions", "rents and vacancy"]
+
+[[regions.cdmx.criteria]]
+key = "interstate_access"
+label = "Freeway exit nearby"
+feature = "km_to_interchange"
+direction = "near"
+scale_km = 3.0
+weight = 20
+
+[[regions.cdmx.criteria]]
+key = "intermodal_access"
+label = "Rail freight yard nearby"
+feature = "km_to_intermodal"
+direction = "near"
+scale_km = 10.0
+weight = 25
+
+[[regions.cdmx.criteria]]
+key = "labour_pool"
+label = "Employed residents within 30 min"
+feature = "logistics_workers_30min"
+direction = "higher"
+weight = 10
+
+[[regions.cdmx.criteria]]
+key = "logistics_cluster"
+label = "Freight and warehouse jobs within 5 km (existing cluster)"
+feature = "warehouse_jobs_5km"
+direction = "higher"
+weight = 15
+
+[[regions.cdmx.criteria]]
+key = "open_land"
+label = "Open land (few residents per km²)"
+feature = "residents_per_km2"
+direction = "lower"
+weight = 5
+
+[[regions.cdmx.criteria]]
+key = "market_fit"
+label = "Looks like where warehouses already are (learned)"
+feature = "market_fit"
+direction = "higher"
+weight = 15
+
+[[regions.cdmx.criteria]]
+key = "low_flood_risk"
+label = "Few street-flooding incidents nearby (Atlas de Riesgos)"
+feature = "flood_frequency"
+direction = "lower"
+weight = 5
+
+[[regions.cdmx.criteria]]
+key = "low_subsidence"
+label = "Little ground subsidence (Atlas de Riesgos)"
+feature = "subsidence_cm_per_year"
+direction = "lower"
+weight = 5
+
+[[regions.cdmx.gates]]
+feature = "flood_frequency"
+max = 5
+label = "no chronic street flooding (at most 5 incidents a year within 1 km)"
+
+[[regions.cdmx.gates]]
+feature = "km_to_interchange"
+max = 6
+label = "within 6 km of a freeway exit"
+
+[[regions.cdmx.gates]]
+feature = "residents_per_km2"
+max = 8000
+label = "room for a large building (under 8,000 residents/km²)"
+
+[[regions.cdmx.gates]]
+feature = "open_space_share"
+max = 0.5
+label = "buildable land: at most half the hexagon parks, reserves, campuses, cemeteries or military land"

@@ -8,16 +8,14 @@ from independent SQL, the raw downloads (Overture, BTS, Census blocks) or invari
 from __future__ import annotations
 
 import json
-import re
 from functools import cache
 from pathlib import Path
 
 import h3
 import numpy as np
 import pandas as pd
-import pyarrow.parquet as pq
-import shapely
 
+from evals import raw_layers
 from evals.run_evals import Case, CheckResult, brand_stores, distance, first_result, nearest, scalar
 from siteagent.geo import meters
 from siteagent.tools import Toolbox
@@ -225,20 +223,12 @@ def check_use_case_errors_are_data(toolbox: Toolbox, events: list, answer: str) 
 
 @cache
 def raw_substations() -> pd.DataFrame:
-    table = pq.read_table(RAW_INFRASTRUCTURE / "overture_infrastructure.parquet", columns=["class", "source_tags", "geometry"]).to_pandas()
-    table = table[table["class"] == "substation"]
-    kilovolts = table.source_tags.map(
-        lambda pairs: max((float(value) for value in re.findall(r"\d+", dict(pairs or []).get("voltage", ""))), default=0) / 1000
-    )
-    centres = shapely.centroid(shapely.from_wkb(table.geometry[kilovolts >= 138].to_numpy()))
-    return pd.DataFrame({"lat": shapely.get_y(centres), "lon": shapely.get_x(centres)})
+    return raw_layers.substations(RAW_INFRASTRUCTURE)
 
 
 @cache
 def raw_exits() -> pd.DataFrame:
-    table = pq.read_table(RAW_INFRASTRUCTURE / "overture_infrastructure.parquet", columns=["class", "geometry"]).to_pandas()
-    points = shapely.from_wkb(table.geometry[table["class"] == "motorway_junction"].to_numpy())
-    return pd.DataFrame({"lat": shapely.get_y(points), "lon": shapely.get_x(points)})
+    return raw_layers.freeway_exits(RAW_INFRASTRUCTURE)
 
 
 @cache

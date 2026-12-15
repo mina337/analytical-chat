@@ -5,7 +5,7 @@ name = "Data center"
 short_name = "data center"
 summary = "Colocation / enterprise data center: high-voltage power close by, existing data-center ecosystem (fibre proxy), low hazard exposure, out of flood zones."
 spacing_km = 5
-aliases = ["data center", "data centre", "datacenter", "datacentre", "colocation", "colo", "hyperscale", "server farm"]
+aliases = ["data center", "data centre", "datacenter", "datacentre", "colocation", "colo", "hyperscale", "server farm", "centro de datos"]
 pattern = "datacenter"
 landmarks = ["substation", "data_center", "exchange"]
 not_measured = ["available grid capacity and ERCOT interconnection queue", "fibre routes and carriers (existing data centers stand in)", "land price and parcel size", "water supply for cooling", "electricity price and tax incentives"]
@@ -76,3 +76,91 @@ label = "within 5 km of a substation of 138 kV or more"
 feature = "residents_per_km2"
 max = 3000
 label = "not inside a dense residential neighbourhood (under 3,000 residents/km²)"
+
+# Mexico City: earthquakes are the defining hazard (soft lakebed ground amplifies shaking); data centers sit in the
+# business districts, so density is not a gate. Too few known data centers to learn a pattern from.
+[regions.cdmx]
+summary = "Colocation / enterprise data center: high-voltage power close by, existing data-center ecosystem and exchange (fibre proxy), firm ground away from the lakebed, low flooding."
+spacing_km = 4
+pattern = ""
+pattern_note = "not used in Mexico City: too few known data centers (PeeringDB + DENUE) to learn and back-test a pattern (15 hexagons needed); its weight went to the other criteria"
+not_measured = ["available grid capacity (CFE)", "fibre routes and carriers (existing data centers stand in)", "land price and parcel size", "water supply for cooling", "electricity tariffs"]
+
+[[regions.cdmx.criteria]]
+key = "power_access"
+label = "Substation (≥138 kV) nearby"
+feature = "km_to_substation"
+direction = "near"
+scale_km = 2.0
+weight = 25
+
+[[regions.cdmx.criteria]]
+key = "transmission"
+label = "High-voltage line (≥138 kV) nearby"
+feature = "km_to_transmission"
+direction = "near"
+scale_km = 1.0
+weight = 10
+
+[[regions.cdmx.criteria]]
+key = "ecosystem"
+label = "Data centers within 15 km (fibre and ecosystem proxy)"
+feature = "data_centers_15km"
+direction = "higher"
+weight = 20
+
+[[regions.cdmx.criteria]]
+key = "interconnection"
+label = "Internet exchange facility nearby (latency)"
+feature = "km_to_exchange"
+direction = "near"
+scale_km = 15.0
+weight = 15
+
+[[regions.cdmx.criteria]]
+key = "firm_ground"
+label = "Firm ground: hills, not the lakebed (seismic zoning)"
+feature = "ground_zone"
+direction = "lower"
+weight = 15
+
+[[regions.cdmx.criteria]]
+key = "low_subsidence"
+label = "Little ground subsidence (Atlas de Riesgos)"
+feature = "subsidence_cm_per_year"
+direction = "lower"
+weight = 5
+
+[[regions.cdmx.criteria]]
+key = "low_storm_risk"
+label = "Few hail and electrical-storm days (Atlas de Riesgos)"
+feature = "storm_frequency"
+direction = "lower"
+weight = 5
+
+[[regions.cdmx.criteria]]
+key = "low_flood_risk"
+label = "Few street-flooding incidents nearby (Atlas de Riesgos)"
+feature = "flood_frequency"
+direction = "lower"
+weight = 5
+
+[[regions.cdmx.gates]]
+feature = "km_to_substation"
+max = 5
+label = "within 5 km of a substation of 138 kV or more"
+
+[[regions.cdmx.gates]]
+feature = "ground_zone"
+max = 2
+label = "not on the soft lakebed (geotechnical zone I or II)"
+
+[[regions.cdmx.gates]]
+feature = "flood_frequency"
+max = 3
+label = "little street flooding (at most 3 incidents a year within 1 km)"
+
+[[regions.cdmx.gates]]
+feature = "open_space_share"
+max = 0.5
+label = "buildable land: at most half the hexagon parks, reserves, campuses, cemeteries or military land"

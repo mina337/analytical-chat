@@ -55,12 +55,41 @@ Tools: `rank_locations`, `explain_location`, `compare_locations`, `use_case_crit
 `infrastructure`. A new use case is a new TOML file. Not measured: land price, zoning, grid capacity / ERCOT queue,
 fibre routes, real drive times.
 
-A shareable static page shows all four use cases in the map-examples format (an overview that judges each use case's
-#1 site by every other use case, then one worked dashboard per use case):
+### The same use cases in Mexico City
+
+Mexico City has the same three use cases on its own site grid (1,767 hexagons over the 16 alcaldías), built from the
+same store as the retail model plus Mexico City's public layers. Its rules live in `[regions.cdmx]` of each use-case
+file, because the city is denser, slower to drive and exposed to different hazards:
+
+| Layer | Source |
+|---|---|
+| Households within 20 min (at 25 km/h), employed residents within 30 min | Censo 2020 blocks |
+| Freight trucking, courier and warehousing jobs (SCIAN 484, 492, 493) | DENUE |
+| Freeway exits, ≥138 kV substations and lines, the airport, freight rail yards, industrial land, parks and forest | Overture Maps infrastructure, land use and land cover |
+| Data centers and internet exchanges | PeeringDB + DENUE businesses named as data centers |
+| Geotechnical zone (hills / transition / lakebed), subsidence, street flooding, hail and electrical-storm days | Atlas de Riesgos de la CDMX |
+
+Mexico City-specific rules: data centers must sit off the soft lakebed (seismic amplification) and gain points for
+firm ground; parks, reserves, campuses and forest are not buildable; street flooding replaces the FEMA flood zone. The
+warehouse pattern back-tests at AUC 0.87; the city has too few known data centers (8 hexagons) to learn one, so the
+data-center score drops that criterion and says so.
 
 ```bash
-make demo-use-cases               # docs/demo/dfw_use_cases.html (tool results go to data/demo/dfw/)
-make deploy-page SPACE=<username>/<space-name> PAGE=docs/demo/dfw_use_cases.html
+make fetch-cdmx-sites                                   # Overture, PeeringDB, Atlas de Riesgos → data/raw/infrastructure
+.venv-app/bin/python -m siteagent.build --region cdmx --sites-only
+make eval-sites                                         # Mexico City use-case questions (11/11), checked against the raw files
+```
+
+In the app, **Site-selection use case** in the sidebar switches between the retail brand lens and the three use cases;
+each use case shows its own criterion weights as sliders and its hard rules.
+
+A shareable static page shows every use case of every city with a site grid, in the map-examples format: a city switch
+(Mexico City | Dallas–Fort Worth) and a use-case switch (all four side by side, coffee shop, last-mile station,
+distribution center, data center). `#cdmx/data_center` in the link opens that view.
+
+```bash
+make demo-use-cases               # docs/demo/use_cases.html (tool results go to data/demo/<region>/)
+make deploy-page SPACE=<username>/<space-name> PAGE=docs/demo/use_cases.html
 ```
 
 ## Data chat: ask anything, get a dashboard (generic)

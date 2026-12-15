@@ -25,7 +25,8 @@ MARKET_FIT = "market_fit"
 RADIUS_MARGIN_M = 500.0
 LANDMARKS_SHOWN = 1
 ROBUSTNESS_CANDIDATES = 600
-NO_SITE_GRID = "Warehouse and data-center use cases need the site grid, which is built for regions with infrastructure data (DFW)."
+UNNAMED_PLACE = "unincorporated"
+NO_SITE_GRID = "Warehouse and data-center use cases need the site grid, which is built for regions with infrastructure data."
 
 
 class SiteSuitability:
@@ -40,8 +41,20 @@ class SiteSuitability:
         self._sorted_features: dict[str, np.ndarray] = {}
         self._region_scores: dict[str, np.ndarray] = {}
 
+    def use_case(self, case_key: str) -> UseCase:
+        return use_case(case_key, self.store.region.key)
+
+    def place_name(self, site: pd.Series) -> str:
+        """Where a hexagon is, in the region's words: "Plano, Collin County (ZIP 75024)", "Roma Norte, Cuauhtémoc (CP 06700)"."""
+        columns = self.store.areas
+        neighbourhood = site[columns.neighbourhood] or UNNAMED_PLACE
+        neighbourhood = neighbourhood.title() if neighbourhood.isupper() else neighbourhood
+        return self.store.region.site_place.format(
+            neighbourhood=neighbourhood, district=site[columns.district], postal_code=site[columns.postal_code]
+        )
+
     def rank(self, case_key: str, area_query: str, k: int = 5, weights: dict | None = None) -> dict:
-        case = use_case(case_key)
+        case = self.use_case(case_key)
         area = self.areas.resolve(area_query)
         sites = self._scored(case, self.sites_in(area), weights)
         eligible = sites[sites.passes_gates].sort_values("score", ascending=False).reset_index(drop=True)
@@ -58,7 +71,7 @@ class SiteSuitability:
         )
 
     def explain(self, lat: float, lon: float, case_key: str) -> dict:
-        case = use_case(case_key)
+        case = self.use_case(case_key)
         site = self._scored(case, self._site_at(lat, lon), None).iloc[0]
         return dict(
             use_case=case,
@@ -76,11 +89,11 @@ class SiteSuitability:
             for i in range(len(points))
             for j in range(i + 1, len(points))
         ]
-        return dict(use_case=use_case(case_key), sites=explained, distances=distances)
+        return dict(use_case=self.use_case(case_key), sites=explained, distances=distances)
 
     def criteria(self, case_key: str) -> dict:
-        case = use_case(case_key)
-        return dict(use_case=case, weights=_normalized(case, None), pattern=self.patterns.model(case.pattern))
+        case = self.use_case(case_key)
+        return dict(use_case=case, weights=_normalized(case, None), pattern=self.patterns.model(case.pattern) if case.pattern else None)
 
     def region_score_percentile(self, case: UseCase, score: float) -> float:
         """Share of the region's hexagons scoring lower with the default weights."""
@@ -123,7 +136,8 @@ class SiteSuitability:
 
     def _scored(self, case: UseCase, sites: pd.DataFrame, weights: dict | None) -> pd.DataFrame:
         sites = sites.copy()
-        sites[MARKET_FIT] = self.patterns.fit_percentile(case.pattern)[sites.index]
+        if case.pattern:
+            sites[MARKET_FIT] = self.patterns.fit_percentile(case.pattern)[sites.index]
         weight_vector = np.array(list(_normalized(case, weights).values()))
         for criterion in case.criteria:
             sites[f"value_{criterion.key}"] = self._criterion_value(criterion, sites)

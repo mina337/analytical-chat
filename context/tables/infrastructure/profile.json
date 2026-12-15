@@ -1,0 +1,186 @@
+{
+ "table": "infrastructure",
+ "rows": 289,
+ "description": "",
+ "hints": [],
+ "columns": [
+  {
+   "name": "kind",
+   "type": "VARCHAR",
+   "description": "",
+   "null_share": 0,
+   "distinct": 7,
+   "top_values": [
+    [
+     "substation",
+     169
+    ],
+    [
+     "interchange",
+     88
+    ],
+    [
+     "data_center",
+     11
+    ],
+    [
+     "power_plant",
+     11
+    ],
+    [
+     "intermodal",
+     6
+    ]
+   ]
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR",
+   "description": "",
+   "null_share": 0,
+   "distinct": 188,
+   "top_values": [
+    [
+     "",
+     73
+    ],
+    [
+     "Exit 4",
+     4
+    ],
+    [
+     "Exit 3",
+     4
+    ],
+    [
+     "Sistema de Transporte Colectivo Metro substation",
+     4
+    ],
+    [
+     "Nopala",
+     3
+    ]
+   ]
+  },
+  {
+   "name": "lat",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 294,
+   "range": [
+    19.009341,
+    19.6467291
+   ]
+  },
+  {
+   "name": "lon",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 276,
+   "range": [
+    -99.3928613,
+    -98.90461775352979
+   ]
+  },
+  {
+   "name": "kv",
+   "type": "DOUBLE",
+   "description": "",
+   "null_share": 0,
+   "distinct": 5,
+   "range": [
+    -0.0,
+    400.0
+   ]
+  },
+  {
+   "name": "operator",
+   "type": "VARCHAR",
+   "description": "",
+   "null_share": 0,
+   "distinct": 16,
+   "top_values": [
+    [
+     "",
+     232
+    ],
+    [
+     "Comisión Federal de Electricidad",
+     24
+    ],
+    [
+     "KIO",
+     7
+    ],
+    [
+     "Sistema de Transporte Colectivo Metro",
+     5
+    ],
+    [
+     "CFE",
+     5
+    ]
+   ]
+  },
+  {
+   "name": "alcaldia",
+   "type": "VARCHAR",
+   "description": "",
+   "null_share": 0,
+   "distinct": 15,
+   "top_values": [
+    [
+     "Estado de México",
+     102
+    ],
+    [
+     "Venustiano Carranza",
+     30
+    ],
+    [
+     "Gustavo A. Madero",
+     24
+    ],
+    [
+     "Cuauhtémoc",
+     22
+    ],
+    [
+     "Iztapalapa",
+     18
+    ]
+   ]
+  }
+ ],
+ "sample": [
+  {
+   "kind": "interchange",
+   "name": "",
+   "lat": 19.3473858,
+   "lon": -99.3068131,
+   "kv": 0.0,
+   "operator": "",
+   "alcaldia": "Cuajimalpa de Morelos"
+  },
+  {
+   "kind": "substation",
+   "name": "",
+   "lat": 19.464935157409716,
+   "lon": -98.90704637628194,
+   "kv": 0.0,
+   "operator": "",
+   "alcaldia": "Estado de México"
+  },
+  {
+   "kind": "substation",
+   "name": "",
+   "lat": 19.415481276896006,
+   "lon": -99.08350654063648,
+   "kv": 0.0,
+   "operator": "",
+   "alcaldia": "Venustiano Carranza"
+  }
+ ]
+}

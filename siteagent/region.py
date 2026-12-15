@@ -12,6 +12,7 @@ from .config import PROJECT_ROOT, read_config
 REGIONS_DIR = PROJECT_ROOT / "regions"
 DEFAULT_REGION = "cdmx"
 REGION_VARIABLE = "ATLAS_REGION"
+DEFAULT_SITE_PLACE = "{neighbourhood}, {district} ({postal_code})"
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,8 @@ class Region:
     min_units_for_whitespace: int
     min_cell_residents: int
     areas: AreaColumns
+    site_place: str
+    site_layers: str
     districts: tuple[str, ...]
     category_lenses: tuple[tuple[str, str], ...]
 
@@ -118,6 +121,8 @@ def _parse(key: str, raw: dict) -> Region:
         min_units_to_rank=int(candidates.get("min_units_to_rank", 4)),
         min_units_for_whitespace=int(candidates.get("min_units_for_whitespace", 3)),
         min_cell_residents=int(dna.get("min_cell_residents", 300)),
+        site_place=areas.get("site_place", DEFAULT_SITE_PLACE),
+        site_layers=raw.get("site_layers", ""),
         areas=AreaColumns(**{name: areas[name] for name in AreaColumns.__dataclass_fields__}),
         districts=tuple(areas.get("districts", [])),
         category_lenses=tuple(raw.get("category_lenses", {}).items()),

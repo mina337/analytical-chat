@@ -20,17 +20,15 @@ from siteagent.ranking import FACTORS
 from siteagent.region import Region, available_regions, load_region
 from siteagent.report import site_report_html
 from siteagent.tools import Toolbox
+from siteagent.usecases import UseCase, use_cases
 
 STYLESHEET = Path(__file__).parent / "assets" / "app.css"
 DEFAULT_ZOOM = 14
 SESSION_DEFAULTS = dict(messages=[], layers=[], chart=None, table=None, last_rank=None)
 HISTORY_TURNS = 8
-USE_CASE_EXAMPLES = [
-    "Where should we build a data center in Collin?",
-    "Best last-mile delivery station sites in Dallas County",
-    "Top 3 regional distribution center locations in DFW",
-    "What does it take to site a data center?",
-]
+RETAIL = "retail"
+RETAIL_LABEL = "Retail store (brand lens)"
+MAX_CRITERION_WEIGHT = 50
 ENGINE_HELP = "offline = deterministic planner (no API key). Add your provider and key to config.toml for full LLM reasoning."
 LEGEND = [
     ("#111827", "Top picks"),
@@ -107,18 +105,50 @@ def render_sidebar(toolbox: Toolbox) -> dict:
         st.markdown("### Settings")
         providers = available_providers()
         provider = st.selectbox("Reasoning engine", providers, index=len(providers) - 1, help=ENGINE_HELP)
-        brands = list(toolbox.engine.brand_store_counts().index)
-        brand = st.selectbox("Brand lens", brands, index=brands.index("Starbucks") if "Starbucks" in brands else 0)
-        region = toolbox.region
-        area = st.text_input("Area", region.default_area, help=region.area_hint)
-        st.markdown("**Factor weights**")
-        weights = {factor: st.slider(label, 0, 50, default, key="w_" + factor) for factor, (label, default) in FACTORS.items()}
-        gate_default, gate_step = int(region.meters(300)), int(region.meters(50))
-        gate = st.slider(f"Gate: min distance from an existing {brand} (m)", 0, int(region.meters(1500)), gate_default, gate_step)
+        cases = use_cases(toolbox.region.key) if toolbox.engine.suitability else {}
+        case_key = choose_use_case(cases)
+        prefs = retail_controls(toolbox) if case_key == RETAIL else use_case_controls(toolbox, cases[case_key])
         rerank = st.button("Rank sites with these settings", type="primary", use_container_width=True)
-        st.caption(f"Data: {region.sources}. Not measured: {', '.join(region.not_measured)}.")
-    prefs = dict(brand=brand, area=area, weights=weights, min_brand_m=gate)
-    return dict(provider=provider, prefs=prefs, rerank=rerank, brands=brands)
+        st.caption(f"Data: {toolbox.region.sources}. Not measured: {', '.join(not_measured(toolbox, cases.get(case_key)))}.")
+    return dict(provider=provider, prefs=prefs, rerank=rerank)
+
+
+def choose_use_case(cases: dict[str, UseCase]) -> str:
+    """Which kind of site the client is choosing: a store for a brand, or a warehouse or data center on the site grid."""
+    if not cases:
+        return RETAIL
+    labels = {RETAIL: RETAIL_LABEL, **{key: case.name for key, case in cases.items()}}
+    return st.selectbox("Site-selection use case", list(labels), format_func=labels.get, key="use_case")
+
+
+def retail_controls(toolbox: Toolbox) -> dict:
+    region = toolbox.region
+    brands = list(toolbox.engine.brand_store_counts().index)
+    brand = st.selectbox("Brand lens", brands, index=brands.index("Starbucks") if "Starbucks" in brands else 0)
+    area = st.text_input("Area", region.default_area, help=region.area_hint)
+    st.markdown("**Factor weights**")
+    weights = {factor: st.slider(label, 0, 50, default, key="w_" + factor) for factor, (label, default) in FACTORS.items()}
+    gate_default, gate_step = int(region.meters(300)), int(region.meters(50))
+    gate = st.slider(f"Gate: min distance from an existing {brand} (m)", 0, int(region.meters(1500)), gate_default, gate_step)
+    return dict(brand=brand, area=area, weights=weights, min_brand_m=gate)
+
+
+def use_case_controls(toolbox: Toolbox, case: UseCase) -> dict:
+    """The use case's own criteria as weight sliders, and its hard gates, which the sliders never relax."""
+    region = toolbox.region
+    st.caption(case.summary)
+    area = st.text_input("Area", region.short_name, help=region.area_hint, key=f"area_{case.key}")
+    st.markdown("**Criterion weights**")
+    weights = {
+        criterion.key: st.slider(criterion.label, 0, MAX_CRITERION_WEIGHT, int(criterion.weight), key=f"w_{case.key}_{criterion.key}")
+        for criterion in case.criteria
+    }
+    st.markdown("**Gates** (always applied)\n" + "\n".join(f"- {gate.label}" for gate in case.gates))
+    return dict(use_case=case.key, area=area, use_case_weights=weights)
+
+
+def not_measured(toolbox: Toolbox, case: UseCase | None) -> tuple[str, ...]:
+    return case.not_measured if case else toolbox.region.not_measured
 
 
 def render_header(toolbox: Toolbox, provider: str) -> None:
@@ -138,6 +168,9 @@ def render_header(toolbox: Toolbox, provider: str) -> None:
 
 
 def rerank_from_controls(toolbox: Toolbox, prefs: dict) -> None:
+    if prefs.get("use_case"):
+        rank_use_case(toolbox, prefs)
+        return
     arguments = dict(area=prefs["area"], brand=prefs["brand"], k=5, weights=prefs["weights"], min_brand_m=prefs["min_brand_m"])
     with st.spinner("Scoring candidates, running Huff and 400 robustness draws…"):
         result = toolbox.call("rank_sites", dict(arguments))
@@ -148,6 +181,18 @@ def rerank_from_controls(toolbox: Toolbox, prefs: dict) -> None:
     st.session_state.last_rank = result.data
     trace = [{"tool": "rank_sites", "args": arguments, "result": result.data}]
     st.session_state.messages.append({"role": "assistant", "content": answers.rank_sites(result.data), "trace": trace})
+
+
+def rank_use_case(toolbox: Toolbox, prefs: dict) -> None:
+    arguments = dict(use_case=prefs["use_case"], area=prefs["area"], k=5, weights=prefs["use_case_weights"])
+    with st.spinner("Scoring the site grid and running 400 robustness draws…"):
+        result = toolbox.call("rank_locations", dict(arguments))
+    absorb(result)
+    if "error" in result.data:
+        st.session_state.messages.append({"role": "assistant", "content": "⚠️ " + result.data["error"]})
+        return
+    trace = [{"tool": "rank_locations", "args": arguments, "result": result.data}]
+    st.session_state.messages.append({"role": "assistant", "content": answers.rank_locations(result.data), "trace": trace})
 
 
 def render_chat(agent: Agent, prefs: dict) -> None:
@@ -164,9 +209,18 @@ def render_chat(agent: Agent, prefs: dict) -> None:
 
 
 def render_examples(agent: Agent, prefs: dict) -> None:
+    examples = use_case_examples(agent, prefs) if prefs.get("use_case") else retail_examples(agent, prefs)
+    st.markdown("**Try:**")
+    for index, example in enumerate(examples):
+        if st.button(example, key=f"example_{index}", use_container_width=True):
+            run_question(agent, example, prefs)
+            st.rerun()
+
+
+def retail_examples(agent: Agent, prefs: dict) -> list[str]:
     brand, area, region = prefs["brand"], prefs["area"], agent.region
     lat, lon = region.example_point
-    examples = [
+    return [
         f"Where should {brand} open its next 5 stores in {area}?",
         f"What drives {brand} locations?",
         f"Tell me about {area}",
@@ -174,13 +228,21 @@ def render_examples(agent: Agent, prefs: dict) -> None:
         f"What if a competitor opens at {lat},{lon} for {brand}?",
         f"How many coffee shops are in {area}?",
         f"Chart the business mix in {region.example_neighbourhood}",
-        *(USE_CASE_EXAMPLES if agent.toolbox.engine.suitability else []),
     ]
-    st.markdown("**Try:**")
-    for index, example in enumerate(examples):
-        if st.button(example, key=f"example_{index}", use_container_width=True):
-            run_question(agent, example, prefs)
-            st.rerun()
+
+
+def use_case_examples(agent: Agent, prefs: dict) -> list[str]:
+    region = agent.region
+    case = use_cases(region.key)[prefs["use_case"]]
+    name = case.name.lower()
+    lat, lon = region.example_point
+    return [
+        f"Top 5 {name} sites in {prefs['area']}",
+        f"Top 3 {name} sites in {region.example_district}",
+        f"Explain {lat},{lon} for a {name}",
+        f"What are the criteria for a {name}?",
+        "How many substations of 138 kV or more are in " + region.example_district + "?",
+    ]
 
 
 def render_message(message: dict) -> None:

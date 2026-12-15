@@ -19,6 +19,10 @@ brand_hint = "Exact brand name as stored, e.g. Starbucks, Dutch Bros, 7-Eleven, 
 example_point = [32.7767, -96.797]
 example_district = "Collin"
 example_neighbourhood = "Frisco"
+# What the site grid scores on, as the rank_locations tool describes it.
+site_layers = """(households and labour within a drive, freeway exits, rail intermodal, ≥138 kV substations and lines, data-center \
+ecosystem, industrial land, FEMA flood and storm frequency, a learned fit to where such sites already are). Hard gates \
+remove flood-zone, dense or badly connected hexagons."""
 
 [distances]
 # People drive here. Five times Mexico City's walking distances: 2 km catchment, 6 km Huff trips, 1.5 km own-store gate.
@@ -48,6 +52,7 @@ neighbourhood = "city"
 neighbourhood_label = "city"
 postal_code = "zip"
 postal_code_label = "ZIP"
+site_place = "{neighbourhood}, {district} County (ZIP {postal_code})"
 districts = ["Collin", "Dallas", "Denton", "Ellis", "Hunt", "Johnson", "Kaufman", "Parker", "Rockwall", "Tarrant", "Wise"]
 
 [category_lenses]

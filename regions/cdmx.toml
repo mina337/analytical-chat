@@ -10,13 +10,18 @@ center = [19.4326, -99.1332]
 default_area = "06000"
 maps_country = "MX"
 city_aliases = ["CDMX", "CIUDAD DE MEXICO", "MEXICO CITY", "CITY"]
-sources = "INEGI DENUE 05/2026 · Censo 2020 by block · OSM (06000)"
+sources = "INEGI DENUE 05/2026 · Censo 2020 by block · OSM (06000) · Overture Maps infrastructure · PeeringDB · Atlas de Riesgos CDMX"
 not_measured = ["rent / real-estate cost", "measured footfall counts", "household income (schooling is the proxy)", "client sales"]
 area_hint = "Postal code (06000), colonia (Roma Norte, Polanco), alcaldía (Cuauhtémoc), 'CDMX', a landmark name, or 'lat,lon,radius_m'."
 brand_hint = "Exact brand name as stored, e.g. Starbucks, Cielito Querido, Oxxo, 7-Eleven, Farmacias del Ahorro. Call list_brands if unsure."
 example_point = [19.4326, -99.1332]
 example_district = "Benito Juárez"
 example_neighbourhood = "Roma Norte"
+# What the site grid scores on, as the rank_locations tool describes it.
+site_layers = """(households and employed residents within a drive, DENUE freight and warehouse jobs, freeway exits, rail freight \
+yards, ≥138 kV substations and lines, data-center ecosystem, industrial land, Atlas de Riesgos street flooding, storm days, \
+lakebed ground and subsidence, a learned fit to where warehouses already are). Hard gates remove dense, soft-ground or \
+badly connected hexagons."""
 
 [distances]
 # Multiplies every distance tuned for walkable Mexico City (catchment 400 m, Huff trips 1.2 km, spacing, gates).
@@ -35,6 +40,7 @@ neighbourhood = "colonia"
 neighbourhood_label = "colonia"
 postal_code = "cp"
 postal_code_label = "CP"
+site_place = "{neighbourhood}, {district} (CP {postal_code})"
 districts = [
     "Álvaro Obregón", "Azcapotzalco", "Benito Juárez", "Coyoacán", "Cuajimalpa de Morelos", "Cuauhtémoc",
     "Gustavo A. Madero", "Iztacalco", "Iztapalapa", "La Magdalena Contreras", "Miguel Hidalgo", "Milpa Alta",

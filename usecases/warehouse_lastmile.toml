@@ -5,7 +5,7 @@ name = "Last-mile delivery station"
 short_name = "last-mile"
 summary = "Small parcel hub for same/next-day vans: many households within a 20-minute drive, fast freeway access, industrial land."
 spacing_km = 5
-aliases = ["last-mile", "last mile", "delivery station", "delivery hub", "parcel hub", "micro-fulfil", "same-day"]
+aliases = ["last-mile", "last mile", "delivery station", "delivery hub", "parcel hub", "micro-fulfil", "same-day", "última milla", "ultima milla"]
 pattern = "warehouse"
 landmarks = ["interchange", "intermodal", "airport"]
 not_measured = ["land price and parcel size", "zoning and permitting", "real drive times and truck congestion (straight-line distance x 1.3 is used)", "rents and vacancy", "tax incentives"]
@@ -67,3 +67,72 @@ label = "within 6 km of a freeway exit"
 feature = "residents_per_km2"
 max = 4000
 label = "not inside a dense residential neighbourhood (under 4,000 residents/km²)"
+
+# Mexico City: a dense city with few mapped freeway exits; street flooding, not river floodplains, is the water risk.
+[regions.cdmx]
+summary = "Small parcel hub for same/next-day vans: many households within a 20-minute drive at Mexico City speeds, fast access to a freeway exit, low street flooding."
+spacing_km = 3
+not_measured = ["land price and parcel size", "land-use zoning (uso de suelo) and permits", "real drive times and congestion (straight-line distance x 1.3 at 25 km/h is used)", "truck-hour and Hoy No Circula restrictions", "rents and vacancy"]
+
+[[regions.cdmx.criteria]]
+key = "households_reach"
+label = "Households within a 20-min drive"
+feature = "households_20min"
+direction = "higher"
+weight = 30
+
+[[regions.cdmx.criteria]]
+key = "freeway_access"
+label = "Freeway exit nearby"
+feature = "km_to_interchange"
+direction = "near"
+scale_km = 2.0
+weight = 20
+
+[[regions.cdmx.criteria]]
+key = "industrial_land"
+label = "Industrial land in the hexagon"
+feature = "industrial_share"
+direction = "higher"
+weight = 10
+
+[[regions.cdmx.criteria]]
+key = "labour_pool"
+label = "Employed residents within 30 min"
+feature = "logistics_workers_30min"
+direction = "higher"
+weight = 10
+
+[[regions.cdmx.criteria]]
+key = "market_fit"
+label = "Looks like where warehouses already are (learned)"
+feature = "market_fit"
+direction = "higher"
+weight = 20
+
+[[regions.cdmx.criteria]]
+key = "low_flood_risk"
+label = "Few street-flooding incidents nearby (Atlas de Riesgos)"
+feature = "flood_frequency"
+direction = "lower"
+weight = 10
+
+[[regions.cdmx.gates]]
+feature = "flood_frequency"
+max = 5
+label = "no chronic street flooding (at most 5 incidents a year within 1 km)"
+
+[[regions.cdmx.gates]]
+feature = "km_to_interchange"
+max = 5
+label = "within 5 km of a freeway exit"
+
+[[regions.cdmx.gates]]
+feature = "residents_per_km2"
+max = 15000
+label = "not inside the densest neighbourhoods (under 15,000 residents/km²)"
+
+[[regions.cdmx.gates]]
+feature = "open_space_share"
+max = 0.5
+label = "buildable land: at most half the hexagon parks, reserves, campuses, cemeteries or military land"

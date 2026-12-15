@@ -63,6 +63,8 @@ class OfflinePlanner:
         for name, arguments in self.plan(question, prefs):
             if name == "rank_sites":
                 _apply_ranking_prefs(arguments, prefs)
+            if name == "rank_locations" and arguments.get("use_case") == prefs.get("use_case"):
+                arguments["weights"] = prefs.get("use_case_weights")
             yield {"type": "tool_call", "name": name, "args": arguments}
             result = self.toolbox.call(name, arguments)
             outputs.append((name, result))

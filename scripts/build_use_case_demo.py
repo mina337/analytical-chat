@@ -1,8 +1,9 @@
-"""Builds docs/demo/<region>_use_cases.html: several site-selection use cases answered from one region's data (a coffee
-brand, a last-mile delivery station, a regional distribution center, a data center), as worked examples in the same
-dashboard format as the map examples page (scripts/build_map_views.py).
+"""Builds docs/demo/use_cases.html: several site-selection use cases answered from one region's data (a coffee brand,
+a last-mile delivery station, a regional distribution center, a data center), for every region with a site grid, in the
+same dashboard format as the map examples page (scripts/build_map_views.py). Two switches at the top choose the region
+(Mexico City | Dallas–Fort Worth) and the use case; #<region>/<use case> in the link opens that view.
 
-    python scripts/build_use_case_demo.py [--region dfw] [--brand Starbucks]
+    python scripts/build_use_case_demo.py [--regions cdmx dfw] [--brand Starbucks]
 
 Atlas's tools rank the sites; their results are written as tables to data/demo/<region>/ next to the region's store, and
 each dashboard reads them with SQL. Every number on the page therefore comes from the same tools the chat agent calls.
@@ -24,11 +25,11 @@ import h3
 import pandas as pd
 
 from datachat.basemap import basemap_from
-from datachat.render_html import gallery_html
+from datachat.render_html import Choice, switcher_html
 from datachat.settings import DataSettings, load_maps_settings
 from datachat.tools import DataTools, tools_for
 from siteagent.ranking import DEFAULT_MIN_BRAND_M
-from siteagent.region import Region, load_region
+from siteagent.region import Region, available_regions, load_region
 from siteagent.tools import Toolbox
 from siteagent.usecases import Criterion, UseCase, use_case
 
@@ -38,6 +39,16 @@ DEMO_DATA_DIR = PROJECT_ROOT / "data" / "demo"
 STORE_TABLES = ("businesses", "sites", "infrastructure")
 GRID_CASES = ("warehouse_lastmile", "warehouse_regional", "datacenter")
 RETAIL_KEY = "retail"
+OVERVIEW_KEY = "overview"
+OUTPUT_FILE = "use_cases.html"
+TAB_LABELS = {
+    OVERVIEW_KEY: "All four side by side",
+    RETAIL_KEY: "Coffee shop",
+    "warehouse_lastmile": "Last-mile station",
+    "warehouse_regional": "Distribution center",
+    "datacenter": "Data center",
+}
+GROUP_LABELS = {"cdmx": "Mexico City"}
 PICKS = 10
 OVERVIEW_PICKS = 5
 TOP_CELLS = 200
@@ -75,11 +86,13 @@ FEATURE_COLUMNS = {
     "residents_per_km2": "residents_per_km2",
     "flood_frequency": "flood_frequency",
     "storm_frequency": "storm_frequency",
+    "ground_zone": "ground_zone",
+    "subsidence_cm_per_year": "subsidence_cm_per_year",
     "market_fit": "pattern_fit",
 }
 LANDMARK_LABELS = {
     "interchange": "Freeway exit",
-    "intermodal": "Rail intermodal terminal",
+    "intermodal": "Rail terminal",
     "airport": "Commercial airport",
     "substation": "Substation ≥138 kV",
     "data_center": "Data center",
@@ -89,46 +102,82 @@ HIGH_VOLTAGE_KV = 138
 GATE_NAMES = {
     "residents_per_km2": "too dense",
     "flood_share": "in the flood zone",
+    "flood_frequency": "chronic street flooding",
     "km_to_interchange": "far from a freeway exit",
     "km_to_substation": "far from a substation",
+    "ground_zone": "on the soft lakebed",
+    "open_space_share": "park, reserve or campus",
 }
 GATE_PHRASES = {
     "residents_per_km2": "too dense: {value:,.0f} residents/km² (max {max:,.0f})",
     "flood_share": "in the flood zone: {value:.0%} of the hexagon (max {max:.0%})",
+    "flood_frequency": "street flooding: {value:.1f} incidents a year within 1 km (max {max:g})",
     "km_to_interchange": "far from a freeway exit: {value:.1f} km (max {max:g})",
     "km_to_substation": "far from a substation: {value:.1f} km (max {max:g})",
+    "ground_zone": "on the soft lakebed (geotechnical zone {value:.0f})",
+    "open_space_share": "{value:.0%} park, reserve or campus (max {max:.0%})",
 }
-INTRO = """<h1>{name}: one dataset, four site-selection decisions</h1>
-<p>Each example starts from the question a user asked; the dashboard below it is the agent's answer. The same region data
-serves a coffee chain, a last-mile delivery operator, a distribution-center developer and a data-center developer: only the
-criteria, weights and hard rules change. The first example puts the four side by side. Every map pans, zooms with the
-scroll wheel and shows a popup on hover; every score comes with its formula worked through.</p>"""
+# What differs between regions in the page's words: the pattern, the blind spots, a rival brand, a place to ask about.
+REGION_COPY = {
+    "cdmx": dict(
+        pattern="Coffee follows offices, shoppers and income; last-mile stations follow households and freeway exits; distribution "
+        "centers follow the northern rail yards (Vallejo, Pantaco) and the freight cluster around them; data centers follow "
+        "high-voltage substations, the existing cluster in Santa Fe and firm hillside ground away from the old lakebed. One grid, "
+        "scored four ways.",
+        caveat="Land price, rents, land-use zoning (uso de suelo), parcel size, real drive times in Mexico City traffic, CFE grid "
+        "capacity and water. Each use case lists its own gaps. Treat every list as a shortlist for a site visit, not a decision.",
+        rival="Cielito Querido",
+        place="Roma Norte",
+        affluence_source="Censo 2020",
+        retail_caveat="Rent and real-estate cost, measured footfall, store sales and drive times (straight-line distances are "
+        "used). Treat the list as a shortlist for a site visit, not a decision.",
+    ),
+    "dfw": dict(
+        pattern="Coffee follows offices, shoppers and income; last-mile stations follow households and freeway exits; distribution "
+        "centers follow interstates, rail terminals and open land; data centers follow high-voltage substations and the existing "
+        "data-center cluster. One grid, scored four ways.",
+        caveat="Land price, rents, zoning, parcel size, real drive times, grid capacity and incentives. Each use case lists its own "
+        "gaps below. Treat every list as a shortlist for a site visit, not a decision.",
+        rival="Dutch Bros",
+        place="Plano",
+        affluence_source="ACS",
+        retail_caveat="Rent and real-estate cost, measured footfall and traffic, store sales, and drive times (straight-line "
+        "distances are used). Treat the list as a shortlist for a site visit, not a decision.",
+    ),
+}
+INTRO = """<h1>One dataset per city, four site-selection decisions</h1>
+<p>Choose a city and a use case above. Each view starts from the question a user asked; the dashboard below it is the
+agent's answer. The same city data serves a coffee chain, a last-mile delivery operator, a distribution-center developer and
+a data-center developer: only the criteria, weights and hard rules change. “All four side by side” compares them. Every map
+pans, zooms with the scroll wheel and shows a popup on hover; every score comes with its formula worked through.</p>"""
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--region", default="dfw")
+    parser.add_argument("--regions", nargs="+", help="region keys (default: every region with a site grid)")
     parser.add_argument("--brand", default="Starbucks")
     arguments = parser.parse_args()
-    region = load_region(arguments.region)
-    toolbox = Toolbox(region=region)
-    if toolbox.engine.suitability is None:
-        sys.exit(f"{region.name} has no site grid; build it with `python -m siteagent.build --region {arguments.region}`")
-    data_dir = DEMO_DATA_DIR / arguments.region
-    export_tables(toolbox, region, arguments.brand, data_dir)
-    tools = tools_for(DataSettings(data_dir=data_dir, semantic_file=data_dir / "semantic.toml"))
-    specs = [overview_spec(region, arguments.brand), retail_spec(region, arguments.brand)]
-    specs += [grid_spec(region, use_case(key)) for key in GRID_CASES]
-    dashboards = [render(tools, spec) for spec in specs]
-    page = gallery_html(
-        f"{region.name}: site-selection use cases",
-        INTRO.format(name=region.name),
-        dashboards,
-        basemap=basemap_from(load_maps_settings(), shared=True),
-    )
-    output = OUTPUT_DIR / f"{arguments.region}_use_cases.html"
+    keys = arguments.regions or [key for key in available_regions() if (load_region(key).store_dir / "sites.parquet").exists()]
+    groups = [region_choice(load_region(key), arguments.brand) for key in keys]
+    page = switcher_html("Site-selection use cases", INTRO, groups, basemap=basemap_from(load_maps_settings(), shared=True))
+    output = OUTPUT_DIR / OUTPUT_FILE
     output.write_text(page)
     print(f"wrote {output} ({output.stat().st_size / 1e6:.1f} MB)")
+
+
+def region_choice(region: Region, brand: str) -> Choice:
+    """One region's five dashboards, from tables of its tool results written next to its store."""
+    toolbox = Toolbox(region=region)
+    if toolbox.engine.suitability is None:
+        sys.exit(f"{region.name} has no site grid; build it with `python -m siteagent.build --region {region.key} --sites-only`")
+    data_dir = DEMO_DATA_DIR / region.key
+    export_tables(toolbox, region, brand, data_dir)
+    tools = tools_for(DataSettings(data_dir=data_dir, semantic_file=data_dir / "semantic.toml"))
+    specs = {OVERVIEW_KEY: overview_spec(region, brand), RETAIL_KEY: retail_spec(region, brand)}
+    specs |= {key: grid_spec(region, use_case(key, region.key)) for key in GRID_CASES}
+    tabs = tuple((SHORT_NAMES.get(key, key), TAB_LABELS[key], render(tools, spec)) for key, spec in specs.items())
+    print(f"rendered {region.name}")
+    return Choice(region.key, GROUP_LABELS.get(region.key, region.name.split(",")[0]), tabs=tabs)
 
 
 def export_tables(toolbox: Toolbox, region: Region, brand: str, data_dir: Path) -> None:
@@ -141,7 +190,7 @@ def export_tables(toolbox: Toolbox, region: Region, brand: str, data_dir: Path) 
     picks = {RETAIL_KEY: export_retail(toolbox, region, brand, data_dir)}
     for key in GRID_CASES:
         picks[key] = export_grid_case(toolbox, region, key, data_dir)
-    _write(data_dir, "all_picks", all_picks(picks))
+    _write(data_dir, "all_picks", all_picks(picks, region))
     _write(data_dir, "verdicts", verdicts(toolbox, brand, picks))
 
 
@@ -175,11 +224,12 @@ def export_retail(toolbox: Toolbox, region: Region, brand: str, data_dir: Path) 
 
 
 def export_grid_case(toolbox: Toolbox, region: Region, key: str, data_dir: Path) -> pd.DataFrame:
-    case = use_case(key)
+    case = use_case(key, region.key)
     ranking = toolbox.engine.suitability.rank(key, region.short_name, PICKS, None)
     answer = _checked(toolbox.call("rank_locations", dict(use_case=key, area=region.short_name, k=PICKS))).data
-    scored = ranking["candidates"].rename(columns=FEATURE_COLUMNS)
-    keep = ["h8", "lat", "lon", "city", "county", "zip", "score", "passes_gates", *_value_columns(case), *FEATURE_COLUMNS.values()]
+    scored = ranking["candidates"].rename(columns={**FEATURE_COLUMNS, **_area_columns(region)})
+    keep = ["h8", "lat", "lon", "place", "district", "postal_code", "score", "passes_gates", *_value_columns(case)]
+    keep += list(FEATURE_COLUMNS.values())
     _write(data_dir, f"scored_{key}", scored[[column for column in keep if column in scored.columns]])
     picks = ranking["picks"].rename(columns=FEATURE_COLUMNS).reset_index(drop=True)
     picks["site"] = [f"#{pick['rank']} {pick['where']}" for pick in answer["picks"]]
@@ -189,28 +239,17 @@ def export_grid_case(toolbox: Toolbox, region: Region, key: str, data_dir: Path)
     picks = picks.drop(columns=[column for column in picks.columns if column.startswith("gate_")])
     _write(data_dir, f"picks_{key}", picks)
     _write(data_dir, f"points_{key}", _points_long(picks.rename(columns=_points_labels(case)), [c.label for c in case.criteria]))
-    model = toolbox.engine.suitability.patterns.model(case.pattern)
-    _write(
-        data_dir,
-        f"model_{key}",
-        pd.DataFrame(
-            [
-                dict(
-                    auc=model["auc_spatial_cv"],
-                    capture_top10=model["capture_top10"],
-                    positive_cells=model["positive_cells"],
-                    describes=model["describes"],
-                )
-            ]
-        ),
-    )
+    if case.pattern:
+        model = toolbox.engine.suitability.patterns.model(case.pattern)
+        summary = dict(auc=model["auc_spatial_cv"], capture_top10=model["capture_top10"], positive_cells=model["positive_cells"])
+        _write(data_dir, f"model_{key}", pd.DataFrame([summary]))
     short_names = {gate.label: GATE_NAMES[gate.feature] for gate in case.gates}
     gates = [dict(rule=short_names.get(rule, rule), hexagons=count) for rule, count in answer["gates"].items()]
     _write(data_dir, f"gates_{key}", pd.DataFrame(gates))
     return picks
 
 
-def all_picks(picks: dict[str, pd.DataFrame]) -> pd.DataFrame:
+def all_picks(picks: dict[str, pd.DataFrame], region: Region) -> pd.DataFrame:
     frames = []
     for key, frame in picks.items():
         top = frame[frame["rank"] <= OVERVIEW_PICKS]
@@ -218,12 +257,12 @@ def all_picks(picks: dict[str, pd.DataFrame]) -> pd.DataFrame:
             pd.DataFrame(
                 dict(
                     case_order=len(frames),
-                    use_case=_case_name(key),
+                    use_case=_case_name(key, region),
                     rank=top["rank"],
                     lat=top.lat,
                     lon=top.lon,
                     score=top.score.round(1),
-                    label=_case_name(key) + " " + top.site,
+                    label=_case_name(key, region) + " " + top.site,
                 )
             )
         )
@@ -237,7 +276,7 @@ def verdicts(toolbox: Toolbox, brand: str, picks: dict[str, pd.DataFrame]) -> pd
     min_brand_m = toolbox.region.meters(DEFAULT_MIN_BRAND_M)
     rows = []
     for (key, pick), retail_view in zip(leaders, retail, strict=False):
-        row = dict(site=pick.site.split(" ", 1)[1], chosen_for=_case_name(key))
+        row = dict(site=pick.site.split(" ", 1)[1], chosen_for=_case_name(key, toolbox.region))
         row[SHORT_NAMES[RETAIL_KEY]] = _retail_verdict(retail_view, brand, min_brand_m)
         for grid_key in GRID_CASES:
             row[SHORT_NAMES[grid_key]] = _grid_verdict(toolbox, pick, grid_key)
@@ -247,6 +286,7 @@ def verdicts(toolbox: Toolbox, brand: str, picks: dict[str, pd.DataFrame]) -> pd
 
 def overview_spec(region: Region, brand: str) -> dict:
     columns = ", ".join(SHORT_NAMES.values())
+    copy, district = REGION_COPY[region.key], region.areas.district_label
     return dict(
         question=OVERVIEW_QUESTION.format(area=region.short_name),
         title="Same data, four answers: each business lands somewhere different, and each one's #1 site breaks another's hard rules",
@@ -289,14 +329,14 @@ def overview_spec(region: Region, brand: str) -> dict:
                     sql="select lat, lon, use_case, label, score from all_picks",
                 ),
                 dict(
-                    id="by_county",
+                    id="by_district",
                     type="chart",
                     kind="hbar",
-                    title="Where each use case's shortlist lands (county)",
-                    x="county",
+                    title=f"Where each use case's shortlist lands ({district})",
+                    x="district",
                     y="sites",
                     color="use_case",
-                    sql=_county_of_picks_sql(),
+                    sql=_district_of_picks_sql(region),
                 ),
             ],
             [
@@ -324,17 +364,14 @@ def overview_spec(region: Region, brand: str) -> dict:
                     type="insight",
                     tone="info",
                     title="The pattern",
-                    text="Coffee follows offices, shoppers and income; last-mile stations follow households and freeway exits; "
-                    "distribution centers follow interstates, rail terminals and open land; "
-                    "data centers follow high-voltage substations and the existing data-center cluster. One grid, scored four ways.",
+                    text=copy["pattern"],
                 ),
                 dict(
                     id="caveat",
                     type="insight",
                     tone="warning",
                     title="What the data can't see",
-                    text="Land price, rents, zoning, parcel size, real drive times, grid capacity and incentives. Each use case lists "
-                    "its own gaps below. Treat every list as a shortlist for a site visit, not a decision.",
+                    text=copy["caveat"],
                 ),
                 dict(
                     id="next",
@@ -342,7 +379,7 @@ def overview_spec(region: Region, brand: str) -> dict:
                     tone="info",
                     title="Ask next",
                     text=f"“Compare ${{/data/verdicts/0/site}} and ${{/data/verdicts/3/site}} for a data center”, “What does it take to "
-                    f"site a data center?”, or “Where should {brand} open in Plano?”",
+                    f"site a data center?”, or “Where should {brand} open in {copy['place']}?”",
                 ),
             ],
         ],
@@ -351,6 +388,7 @@ def overview_spec(region: Region, brand: str) -> dict:
 
 def retail_spec(region: Region, brand: str) -> dict:
     min_brand_m = f"{region.meters(DEFAULT_MIN_BRAND_M):,.0f}"
+    copy, areas = REGION_COPY[region.key], region.areas
     return dict(
         question=QUESTIONS[RETAIL_KEY].format(brand=brand, area=region.short_name),
         title="${/data/top/0/site|text} leads; ${/kpi/open|integer} of the best ${/kpi/cands|integer} candidate cells keep "
@@ -378,7 +416,7 @@ def retail_spec(region: Region, brand: str) -> dict:
                     "Brand DNA back-test",
                     "number",
                     "select round(auc, 2) from model_retail",
-                    "AUC on held-out counties: 0.5 is a coin flip, 1 is perfect",
+                    f"AUC on held-out {_plural(areas.district_label)}: 0.5 is a coin flip, 1 is perfect",
                 ),
                 _kpi("stores", f"{brand} stores today", "integer", "select stores from model_retail", "the stores the model learned from"),
             ],
@@ -393,7 +431,7 @@ def retail_spec(region: Region, brand: str) -> dict:
                     y="score",
                     caption="Picks are spaced apart so they are not all in one cluster.",
                     sql="select * from picks_retail order by rank",
-                    explain=_retail_explain(brand),
+                    explain=_retail_explain(brand, copy["affluence_source"]),
                 ),
                 dict(
                     id="pick",
@@ -419,10 +457,11 @@ def retail_spec(region: Region, brand: str) -> dict:
                     id="now",
                     type="chart",
                     kind="hbar",
-                    title=f"Where {brand} is today (top cities)",
-                    x="city",
+                    title=f"Where {brand} is today (top {_plural(areas.neighbourhood_label)})",
+                    x="place",
                     y="stores",
-                    sql=f"select city, count(*) as stores from businesses where brand = '{brand}' group by 1 order by stores desc limit 8",
+                    sql=f"select {areas.neighbourhood} as place, count(*) as stores from businesses where brand = '{brand}' "
+                    "group by 1 order by stores desc limit 8",
                 ),
             ],
             [
@@ -444,7 +483,7 @@ def retail_spec(region: Region, brand: str) -> dict:
                     id="by_city",
                     type="chart",
                     kind="hbar",
-                    title=f"Where the cells clear of {brand} are",
+                    title=f"Where the cells clear of {brand} are ({areas.neighbourhood_label})",
                     x="city",
                     y="cells",
                     sql="select city, count(*) as cells from scored_retail where passes_rule group by 1 order by cells desc limit 8",
@@ -467,7 +506,8 @@ def retail_spec(region: Region, brand: str) -> dict:
                     type="insight",
                     tone="info",
                     title="The pattern",
-                    text=f"{brand} already clusters in ${{/data/now/0/city}} (${{/data/now/0/stores|integer}} stores). The best open cells "
+                    text=f"{brand} already clusters in ${{/data/now/0/place}} (${{/data/now/0/stores|integer}} stores). "
+                    "The best open cells "
                     "sit in the office and retail corridors next to existing stores but far enough away not to eat their sales.",
                 ),
             ],
@@ -477,15 +517,14 @@ def retail_spec(region: Region, brand: str) -> dict:
                     type="insight",
                     tone="warning",
                     title="What the data can't see",
-                    text="Rent and real-estate cost, measured footfall and traffic, store sales, and drive times (straight-line "
-                    "distances are used). Treat the list as a shortlist for a site visit, not a decision.",
+                    text=copy["retail_caveat"],
                 ),
                 dict(
                     id="next",
                     type="insight",
                     tone="info",
                     title="Ask next",
-                    text="“Compare ${/data/top/0/site} and ${/data/top/1/site}”, “What if a Dutch Bros opens next to "
+                    text=f"“Compare ${{/data/top/0/site}} and ${{/data/top/1/site}}”, “What if a {copy['rival']} opens next to "
                     "${/data/top/0/site}?”, or “Re-rank with affluence weighted higher”.",
                 ),
             ],
@@ -494,7 +533,7 @@ def retail_spec(region: Region, brand: str) -> dict:
 
 
 def grid_spec(region: Region, case: UseCase) -> dict:
-    key = case.key
+    key, district = case.key, region.areas.district_label
     return dict(
         question=QUESTIONS[key].format(area=region.short_name),
         title="${/data/top/0/site|text} leads; ${/kpi/open|compact} of ${/kpi/cands|compact} hexagons pass every hard rule for a "
@@ -510,20 +549,7 @@ def grid_spec(region: Region, case: UseCase) -> dict:
                     f"select count(*) from scored_{key} where passes_gates",
                     "; ".join(gate.label for gate in case.gates),
                 ),
-                _kpi(
-                    "auc",
-                    "Pattern back-test",
-                    "number",
-                    f"select round(auc, 2) from model_{key}",
-                    f"AUC on held-out counties for “looks like where {_pattern_noun(case)} already are”",
-                ),
-                _kpi(
-                    "known",
-                    f"Hexagons with {_pattern_noun(case)} today",
-                    "integer",
-                    f"select positive_cells from model_{key}",
-                    "what the learned pattern was trained on",
-                ),
+                *_pattern_kpis(region, case),
             ],
             [
                 dict(
@@ -581,13 +607,13 @@ def grid_spec(region: Region, case: UseCase) -> dict:
                     overlay_sql=_overlay_sql(key, case.landmarks),
                 ),
                 dict(
-                    id="by_county",
+                    id="by_district",
                     type="chart",
                     kind="hbar",
-                    title=f"Where the top {TOP_CELLS} hexagons are",
-                    x="county",
+                    title=f"Where the top {TOP_CELLS} hexagons are ({district})",
+                    x="district",
                     y="hexagons",
-                    sql=f"select county, count(*) as hexagons from (select * from scored_{key} where passes_gates order by score desc "
+                    sql=f"select district, count(*) as hexagons from (select * from scored_{key} where passes_gates order by score desc "
                     f"limit {TOP_CELLS}) group by 1 order by hexagons desc",
                 ),
             ],
@@ -608,7 +634,7 @@ def grid_spec(region: Region, case: UseCase) -> dict:
                     type="insight",
                     tone="info",
                     title="The pattern",
-                    text="${/data/by_county/0/county} holds ${/data/by_county/0/hexagons|integer} of the top "
+                    text="${/data/by_district/0/district} holds ${/data/by_district/0/hexagons|integer} of the top "
                     + str(TOP_CELLS)
                     + " hexagons. The strongest pull is “"
                     + _heaviest(case).label.lower()
@@ -645,14 +671,14 @@ def render(tools: DataTools, spec: dict) -> list[dict]:
     return result.dashboard
 
 
-def _retail_explain(brand: str) -> dict:
+def _retail_explain(brand: str, affluence_source: str) -> dict:
     return dict(
         formula="score = Σ weight × factor, each factor scaled 0–1 among the candidates",
         terms=[
             dict(term="brand fit", meaning=f"how much the cell looks like where {brand} already is (learned Brand DNA)", weight="25"),
             dict(term="demand captured", meaning="people of demand won from rivals, net of own stores (Huff gravity model)", weight="25"),
             dict(term="footfall", meaning="workers, residents and visitors nearby", weight="15"),
-            dict(term="affluence", meaning="schooling, car ownership and internet access (ACS)", weight="10"),
+            dict(term="affluence", meaning=f"schooling, car ownership and internet access ({affluence_source})", weight="10"),
             dict(term="transit", meaning="rail and bus stations nearby", weight="10"),
             dict(term="anchors", meaning="hotels, culture, universities and malls nearby", weight="10"),
             dict(term="low competition", meaning="few direct competitors nearby", weight="5"),
@@ -708,13 +734,51 @@ def _overlay_sql(key: str, landmark_kinds: tuple[str, ...]) -> str:
     return f"{picks} union all select * from ({landmarks} order by kind = 'interchange' limit {MAX_OVERLAY_POINTS})"
 
 
-def _county_of_picks_sql() -> str:
-    """Each pick's county is the county of the nearest site-grid hexagon; rows keep the use cases in map order."""
+def _district_of_picks_sql(region: Region) -> str:
+    """Each pick's district is that of the nearest site-grid hexagon; rows keep the use cases in map order."""
+    column = region.areas.district
     nearest = (
-        "select p.label, p.use_case, p.case_order, arg_min(s.county, (s.lat - p.lat) ^ 2 + (s.lon - p.lon) ^ 2) as county "
+        f"select p.label, p.use_case, p.case_order, arg_min(s.{column}, (s.lat - p.lat) ^ 2 + (s.lon - p.lon) ^ 2) as district "
         "from all_picks p join sites s on abs(s.lat - p.lat) < 0.01 and abs(s.lon - p.lon) < 0.01 group by 1, 2, 3"
     )
-    return f"select county, use_case, count(*) as sites from ({nearest}) group by 1, 2 order by min(case_order), sites desc"
+    return f"select district, use_case, count(*) as sites from ({nearest}) group by 1, 2 order by min(case_order), sites desc"
+
+
+def _pattern_kpis(region: Region, case: UseCase) -> list[dict]:
+    """The learned pattern's back-test, or, where too few such sites exist to learn one, how many there are."""
+    if not case.pattern:
+        return [
+            _kpi(
+                "known",
+                "Data centers known",
+                "integer",
+                "select count(*) from infrastructure where kind = 'data_center'",
+                "PeeringDB facilities and businesses named as data centers",
+            ),
+            _kpi(
+                "pattern",
+                "Hexagons holding them",
+                "integer",
+                "select count(*) from sites where data_centers >= 1",
+                "too few to learn a pattern from (15 needed): its weight went to the other criteria",
+            ),
+        ]
+    return [
+        _kpi(
+            "auc",
+            "Pattern back-test",
+            "number",
+            f"select round(auc, 2) from model_{case.key}",
+            f"AUC on held-out {_plural(region.areas.district_label)} for “looks like where {_pattern_noun(case)} already are”",
+        ),
+        _kpi(
+            "known",
+            f"Hexagons with {_pattern_noun(case)} today",
+            "integer",
+            f"select positive_cells from model_{case.key}",
+            "what the learned pattern was trained on",
+        ),
+    ]
 
 
 def _fact_columns(case: UseCase) -> str:
@@ -766,7 +830,7 @@ def _retail_verdict(view: dict, brand: str, min_brand_m: float) -> str:
 
 def _grid_verdict(toolbox: Toolbox, pick: pd.Series, key: str) -> str:
     explained = _checked(toolbox.call("explain_location", dict(lat=pick.lat, lon=pick.lon, use_case=key))).data
-    gates = zip(use_case(key).gates, explained["gates"], strict=False)
+    gates = zip(use_case(key, toolbox.region.key).gates, explained["gates"], strict=False)
     failed = [GATE_PHRASES[gate.feature].format(value=result["value"], max=gate.max) for gate, result in gates if not result["passes"]]
     if failed:
         return "ruled out: " + "; ".join(failed)
@@ -778,8 +842,17 @@ def _landmark_text(item: dict) -> str:
     return f"{kind} {item['name']} ({item['km']} km)"
 
 
-def _case_name(key: str) -> str:
-    return "Coffee shop" if key == RETAIL_KEY else use_case(key).name
+def _case_name(key: str, region: Region) -> str:
+    return "Coffee shop" if key == RETAIL_KEY else use_case(key, region.key).name
+
+
+def _area_columns(region: Region) -> dict[str, str]:
+    areas = region.areas
+    return {areas.district: "district", areas.neighbourhood: "place", areas.postal_code: "postal_code"}
+
+
+def _plural(word: str) -> str:
+    return word[:-1] + "ies" if word.endswith("y") else word + "s"
 
 
 def _pattern_noun(case: UseCase) -> str:

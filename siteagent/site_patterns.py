@@ -1,7 +1,8 @@
 """Learned market patterns: where warehouses and data centers already are, the site-grid counterpart of Brand DNA.
-Each pattern labels the hexagons that already host such sites (LODES warehouse jobs; known data centers), learns them
-from the other layers, and is validated by leaving one county out at a time. Features that restate the label (warehouse
-jobs nearby, data centers nearby) are left out, so the pattern says *what kind of place* hosts them, not *that* it does."""
+Each pattern labels the hexagons that already host such sites (warehouse jobs from LODES or DENUE; known data
+centers), learns them from the other layers, and is validated by leaving one county or alcaldía out at a time.
+Features that restate the label (warehouse jobs nearby, data centers nearby) are left out, so the pattern says
+*what kind of place* hosts them, not *that* it does."""
 
 from __future__ import annotations
 
@@ -30,13 +31,30 @@ FEATURE_LABELS = {
     "flood_share": "Flood-zone share",
     "flood_frequency": "Riverine flood frequency",
     "storm_frequency": "Tornado/hail/wind frequency",
+    "ground_zone": "Geotechnical zone (1 firm hills – 3 soft lakebed)",
+    "subsidence_cm_per_year": "Ground subsidence (cm/year)",
 }
+
+# Where a region measures a layer differently, its own words for it.
+FEATURE_LABELS_IN_REGION = {
+    "cdmx": {
+        "logistics_workers_30min": "Employed residents within 30 min",
+        "km_to_intermodal": "Km to a rail freight yard",
+        "flood_frequency": "Street-flooding incidents a year within 1 km",
+        "storm_frequency": "Hail and electrical-storm days a year",
+    },
+}
+
+
+def feature_labels(region_key: str) -> dict[str, str]:
+    return {**FEATURE_LABELS, **FEATURE_LABELS_IN_REGION.get(region_key, {})}
 
 
 @dataclass(frozen=True)
 class Pattern:
     key: str
     label: str
+    label_in_region: dict[str, str]
     describes: str
     label_column: str
     min_label: float
@@ -47,6 +65,7 @@ PATTERNS = {
     "warehouse": Pattern(
         key="warehouse",
         label="hexagons with 250+ transportation & warehousing jobs (LODES)",
+        label_in_region={"cdmx": "hexagons with 250+ freight trucking, courier and warehousing jobs (DENUE)"},
         describes="warehouses",
         label_column="warehouse_jobs",
         min_label=250,
@@ -55,6 +74,7 @@ PATTERNS = {
     "datacenter": Pattern(
         key="datacenter",
         label="hexagons with a known data center (PeeringDB + OpenStreetMap)",
+        label_in_region={"cdmx": "hexagons with a known data center (PeeringDB + DENUE)"},
         describes="data centers",
         label_column="data_centers",
         min_label=1,
@@ -88,13 +108,14 @@ class SitePatterns:
 
     def _train(self, pattern: Pattern) -> dict:
         sites = self.store.sites
-        features = sites[list(pattern.features)]
+        label = pattern.label_in_region.get(self.store.region.key, pattern.label)
+        features = sites[[name for name in pattern.features if name in sites.columns]]
         labels = (sites[pattern.label_column] >= pattern.min_label).astype(int).to_numpy()
         if labels.sum() < MIN_POSITIVE_CELLS:
-            raise ValueError(f"Only {labels.sum()} {pattern.label}; need >= {MIN_POSITIVE_CELLS} to learn the pattern.")
+            raise ValueError(f"Only {labels.sum()} {label}; need >= {MIN_POSITIVE_CELLS} to learn the pattern.")
         medians = features.median()
         filled = features.fillna(medians)
-        out_of_fold_gbm, out_of_fold_linear = spatial_cross_validation(filled, labels, sites.county.to_numpy())
+        out_of_fold_gbm, out_of_fold_linear = spatial_cross_validation(filled, labels, sites[self.store.areas.district].to_numpy())
         auc_gbm, auc_linear = roc_auc_score(labels, out_of_fold_gbm), roc_auc_score(labels, out_of_fold_linear)
         use_gbm = auc_gbm >= auc_linear
         model = (gradient_boosting() if use_gbm else logistic()).fit(filled, labels)
@@ -103,7 +124,7 @@ class SitePatterns:
         probability = model.predict_proba(filled)[:, 1]
         return dict(
             pattern=pattern.key,
-            label=pattern.label,
+            label=label,
             describes=pattern.describes,
             positive_cells=int(labels.sum()),
             cells=len(labels),

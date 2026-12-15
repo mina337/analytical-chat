@@ -7,6 +7,7 @@ import pandas as pd
 
 from .areas import Area
 from .geo import clean_store_name
+from .region import AreaColumns
 
 AREA_FILL = [80, 120, 200, 25]
 AREA_LINE = [80, 120, 200, 160]
@@ -56,10 +57,11 @@ def candidate_layer(candidates: pd.DataFrame) -> dict:
     return dict(type="h3", name="Candidate score", data=data, value="score")
 
 
-def site_score_layer(sites: pd.DataFrame, limit: int) -> dict:
+def site_score_layer(sites: pd.DataFrame, limit: int, areas: AreaColumns) -> dict:
     """Site-grid hexagons that pass the gates, coloured by score (the best `limit` of them)."""
     shown = sites[sites.passes_gates].nlargest(limit, "score")
-    labels = shown.city.where(shown.city != "", "unincorporated") + ", " + shown.county.astype(str)
+    neighbourhood = shown[areas.neighbourhood]
+    labels = neighbourhood.where(neighbourhood != "", "unincorporated") + ", " + shown[areas.district].astype(str)
     data = shown.assign(hex=shown.h8, score=shown.score.round(1), gate="", neighbourhood=labels)[["hex", "score", "gate", "neighbourhood"]]
     return dict(type="h3", name="Site score", data=data.to_dict("records"), value="score")
 

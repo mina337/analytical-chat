@@ -151,8 +151,7 @@ def explain_location(data: dict) -> str:
     gates = "; ".join(f"{'✅' if gate['passes'] else '❌'} {gate['rule']} ({gate['value']})" for gate in data["gates"])
     return (
         f"**{data['where']} as a {data['use_case'].lower()} site** – score **{data['score']}**, better than "
-        f"{int(data['better_than_share_of_region'] * 100)}% of the region's hexagons; "
-        f"learned market fit p{data['market_fit_percentile']}.\n\n"
+        f"{int(data['better_than_share_of_region'] * 100)}% of the region's hexagons{_market_fit(data)}.\n\n"
         f"Points: {_strongest(data['points'], 6)}.\n\nGates: {gates}.\n\nNearest: {_nearest(data['nearest'])}."
     )
 
@@ -174,9 +173,11 @@ def use_case_criteria(data: dict) -> str:
         return "Use cases I can rank sites for:\n\n" + "\n".join(f"- **{key}** – {summary}" for key, summary in data["use_cases"].items())
     criteria = "\n".join(f"- {item['label']}: **{item['weight_pct']}%**" for item in data["criteria"])
     gates = "\n".join(f"- {gate}" for gate in data["gates"])
+    header = f"**{data['use_case']}** – {data['summary']}\n\nCriteria (weights):\n{criteria}\n\nGates:\n{gates}\n\n"
     pattern = data["learned_pattern"]
-    return (
-        f"**{data['use_case']}** – {data['summary']}\n\nCriteria (weights):\n{criteria}\n\nGates:\n{gates}\n\n"
+    if isinstance(pattern, str):
+        return header + f"**Learned pattern:** {pattern}."
+    return header + (
         f"**Learned pattern** from {pattern['positive_hexagons']:,} {pattern['learned_from']} vs {pattern['hexagons']:,} hexagons: "
         f"spatial-CV AUC **{pattern['spatial_cv_auc']}** ({pattern['model']}); the top 10% of hexagons by fit hold "
         f"{int(pattern['share_in_top10pct'] * 100)}% of them. They have more {', '.join(item.lower() for item in pattern['more_of'])}; "
@@ -223,6 +224,10 @@ def _location_row(pick: dict) -> str:
         f"| {pick['rank']} | {pick['where']} | {pick['score']} | {_strongest(pick['points'], 2)} | {_nearest(pick['nearest'][:2])} | "
         f"{int(pick['p_stays_top_k'] * 100)}% |"
     )
+
+
+def _market_fit(data: dict) -> str:
+    return "" if data["market_fit_percentile"] is None else f"; learned market fit p{data['market_fit_percentile']}"
 
 
 def _strongest(points: dict, count: int) -> str:

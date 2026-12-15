@@ -10,7 +10,8 @@ a learned brand-location model, a Huff market-share model, robustness checks and
   wording. Mexico City is the calibration point (distance_scale = 1); never change its numbers without `make eval`
 - `siteagent/` — the Python package, organised by role:
   - data: `region.py` (loads a region), `build.py` (Mexico City raw → store, and the `--region` dispatcher),
-    `build_dfw.py` (Dallas–Fort Worth raw → store), `build_sites.py` (the site grid for non-retail use cases),
+    `build_dfw.py` (Dallas–Fort Worth raw → store), `build_sites.py` (shared site-grid helpers for non-retail use cases)
+    with one builder per region (`build_sites_dfw.py`, `build_sites_cdmx.py`),
     `store.py` (loads the store), `geo.py` (distance, text helpers)
   - analysis: `areas.py`, `features.py`, `brand_dna.py`, `huff.py`, `profiles.py`, `ranking.py`, `engine.py` (facade);
     non-retail use cases: `usecases.py` (loads `usecases/*.toml`), `suitability.py` (scoring, gates, robustness),
@@ -19,10 +20,13 @@ a learned brand-location model, a Huff market-share model, robustness checks and
     `tool_result.py`, `agent.py` (LLM loop), `planner.py` (offline router), `answers.py`
   - presentation: `map_layers.py`, `charts.py`, `deck.py`, `report.py`
 - `app.py` — Streamlit UI (map + chat); styles in `assets/app.css`
-- `evals/` — golden questions with independent ground truth (`golden_<region>.py` for regions other than Mexico City)
-- `usecases/` — one TOML file per non-retail use case (criteria, weights, gates); changing one changes results: rerun evals
+- `evals/` — golden questions with independent ground truth (`golden_<region>.py` for regions other than Mexico City,
+  `golden_cdmx_sites.py` for Mexico City's use cases, `raw_layers.py` for truth read from the raw downloads)
+- `usecases/` — one TOML file per non-retail use case (criteria, weights, gates; `[regions.<key>]` replaces them for a
+  region); changing one changes results: rerun evals
 - `scripts/fetch_dfw.py` — downloads DFW's public inputs into `data/raw/dfw` (`make fetch-dfw`), incl.
-  `fetch_dfw_infrastructure.py` (Overture infrastructure, PeeringDB, BTS, FEMA)
+  `fetch_dfw_infrastructure.py` (Overture infrastructure, PeeringDB, BTS, FEMA); `scripts/fetch_cdmx_sites.py`
+  downloads Mexico City's use-case layers into `data/raw/infrastructure` (`make fetch-cdmx-sites`)
 - `RULES.md` — the agent's rules and metric definitions (also its system prompt)
 - `legacy/` — the original 06000 prototype; not linted, not imported
 - `data/` — raw inputs and the built store; never committed
@@ -47,5 +51,5 @@ Write simple, clean, self-explanatory, easy to read and intelligent code.
 
 ## Testing, Linting
 
-- Always end by verifying your work with `make lint` and `make eval` (must stay 12/12), and `make eval REGION=dfw` once
-  the DFW store is built
+- Always end by verifying your work with `make lint` and `make eval` (must stay 12/12), `make eval-sites` (Mexico City
+  use cases, 11/11), and `make eval REGION=dfw` once the DFW store is built
