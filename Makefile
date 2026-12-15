@@ -1,7 +1,7 @@
 PYTHON ?= python3
 REGION ?= cdmx
 
-.PHONY: setup fetch-dfw data models app datachat demos eval eval-datachat lint format deploy-hf deploy-page
+.PHONY: setup fetch-dfw data models app datachat demos eval eval-datachat lint format deploy-hf deploy-page demo-use-cases
 
 setup:
 	$(PYTHON) -m pip install -e ".[llm,dev]"
@@ -47,6 +47,11 @@ format:
 deploy-hf:
 	$(PYTHON) scripts/deploy_huggingface.py $(SPACE)
 
-# Free static Space with one page (default: the map examples): make deploy-page SPACE=<username>/<space-name>
+# Static page of every site-selection use case in one region (needs the region's site grid): docs/demo/<region>_use_cases.html
+demo-use-cases: DEMO_REGION ?= dfw
+demo-use-cases:
+	$(PYTHON) scripts/build_use_case_demo.py --region $(DEMO_REGION)
+
+# Free static Space with one page (default: the map examples): make deploy-page SPACE=<username>/<space-name> [PAGE=path.html]
 deploy-page:
-	$(PYTHON) scripts/deploy_static_page.py $(SPACE)
+	$(PYTHON) scripts/deploy_static_page.py $(SPACE) $(PAGE)

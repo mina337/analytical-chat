@@ -3,7 +3,8 @@
     python scripts/deploy_huggingface.py <username>/<space-name>
 
 Needs a one-time `hf auth login` with a write token. Creates the Space if missing, stores config.toml as the
-Space secret CONFIG_TOML (never uploaded as a file), and uploads code, data/store and the deploy files.
+Space secret CONFIG_TOML (never uploaded as a file), and uploads code, every built region store
+(data/store, data/store_dfw) and the deploy files.
 """
 
 from __future__ import annotations
@@ -18,8 +19,8 @@ from huggingface_hub import HfApi
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_FILE = PROJECT_ROOT / "config.toml"
 BUNDLE_ITEMS = [
-    "app.py", "datachat_app.py", "RULES.md", "pyproject.toml", "assets", "regions",
-    "siteagent", "datachat", "context", "data/store", "deploy/start.sh",
+    "app.py", "datachat_app.py", "RULES.md", "RULES_dfw.md", "pyproject.toml", "assets", "regions", "usecases",
+    "siteagent", "datachat", "context", "data/store", "data/store_dfw", "deploy/start.sh",
 ]  # fmt: skip
 IGNORED = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
 

@@ -55,6 +55,14 @@ Tools: `rank_locations`, `explain_location`, `compare_locations`, `use_case_crit
 `infrastructure`. A new use case is a new TOML file. Not measured: land price, zoning, grid capacity / ERCOT queue,
 fibre routes, real drive times.
 
+A shareable static page shows all four use cases in the map-examples format (an overview that judges each use case's
+#1 site by every other use case, then one worked dashboard per use case):
+
+```bash
+make demo-use-cases               # docs/demo/dfw_use_cases.html (tool results go to data/demo/dfw/)
+make deploy-page SPACE=<username>/<space-name> PAGE=docs/demo/dfw_use_cases.html
+```
+
 ## Data chat: ask anything, get a dashboard (generic)
 
 `datachat_app.py` is a general chat over the data layer. It is not tied to site selection. Users ask anything,
