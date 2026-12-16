@@ -6,6 +6,7 @@ import unicodedata
 import numpy as np
 
 EARTH_RADIUS_M = 6371000.0
+UNIT_SUFFIX = r"(?i)\s+(?:ste|suite|unit|apt|bldg|building|fl|floor|rm|room|spc)\b.*$|\s*#.*$"
 
 
 def meters(lat1, lon1, lat2, lon2):
@@ -19,6 +20,11 @@ def meters(lat1, lon1, lat2, lon2):
 def normalize_text(text: str) -> str:
     ascii_text = unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode().upper()
     return re.sub(r"[^A-Z0-9 ]", " ", ascii_text).strip()
+
+
+def street_without_unit(streets):
+    """'N Watson Rd Ste 147' → 'N Watson Rd': suite, unit and '#' numbers make one street look like several."""
+    return streets.str.replace(UNIT_SUFFIX, "", regex=True).str.strip()
 
 
 def clean_store_name(name: str) -> str:

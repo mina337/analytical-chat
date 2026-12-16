@@ -48,6 +48,7 @@ class UseCase:
     aliases: tuple[str, ...]
     criteria: tuple[Criterion, ...]
     gates: tuple[Gate, ...]
+    examples: tuple[str, ...]
 
     def default_weights(self) -> dict[str, float]:
         return {criterion.key: criterion.weight for criterion in self.criteria}
@@ -97,4 +98,5 @@ def _parse(key: str, raw: dict) -> UseCase:
         aliases=tuple(alias.lower() for alias in raw.get("aliases", [])),
         criteria=criteria,
         gates=tuple(Gate(**item) for item in raw.get("gates", [])),
+        examples=tuple(raw.get("examples", [])),
     )

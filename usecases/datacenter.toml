@@ -80,6 +80,12 @@ label = "not inside a dense residential neighbourhood (under 3,000 residents/km�
 # Mexico City: earthquakes are the defining hazard (soft lakebed ground amplifies shaking); data centers sit in the
 # business districts, so density is not a gate. Too few known data centers to learn a pattern from.
 [regions.cdmx]
+examples = [
+    "Top 3 data center sites in Álvaro Obregón",
+    "Compare 19.36,-99.26 and 19.306,-99.075 for a data center",
+    "What does it take to site a data center? What are the criteria?",
+    "How many substations of 138 kV or more are in Azcapotzalco?",
+]
 summary = "Colocation / enterprise data center: high-voltage power close by, existing data-center ecosystem and exchange (fibre proxy), firm ground away from the lakebed, low flooding."
 spacing_km = 4
 pattern = ""
@@ -164,3 +170,14 @@ label = "little street flooding (at most 3 incidents a year within 1 km)"
 feature = "open_space_share"
 max = 0.5
 label = "buildable land: at most half the hexagon parks, reserves, campuses, cemeteries or military land"
+
+# Demo questions under "Try:" in the app, tested to give a full answer in this region.
+[regions.dfw]
+examples = [
+    "Top 3 data center sites in Ellis",
+    "Where should we build a data center in Collin?",
+    "Explain 32.53986,-96.79734 for a data center",
+    "Compare 32.53986,-96.79734 and 33.13716,-96.66509 for a data center",
+    "What does it take to site a data center? What are the criteria?",
+    "How many substations of 138 kV or more are in Dallas County?",
+]

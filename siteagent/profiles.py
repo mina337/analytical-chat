@@ -7,7 +7,7 @@ import pandas as pd
 from .areas import AreaResolver
 from .brand_dna import BrandDNA
 from .features import CatchmentIndex
-from .geo import meters, normalize_text
+from .geo import meters, normalize_text, street_without_unit
 from .huff import MarketModel
 from .store import DataStore, counts
 
@@ -84,7 +84,7 @@ class SiteDescriber:
             specialities=_specialities(businesses, self._city_share(), activity_counts),
             top_activities=activity_counts.head(8).to_dict(),
             brands=counts(businesses[businesses.brand != ""].brand).to_dict(),
-            top_streets=counts(businesses.street.astype("str").str.title()).head(6).to_dict(),
+            top_streets=counts(street_without_unit(businesses.street.astype("str").str.title())).head(6).to_dict(),
             top_centers=_named_centers(businesses),
         )
 
@@ -103,7 +103,8 @@ class SiteDescriber:
         if not len(nearby):
             return f"{lat:.5f}, {lon:.5f}"
         nearby = nearby.assign(distance=meters(lat, lon, nearby.lat, nearby.lon)).sort_values("distance").head(40)
-        street_names = nearby.street.astype("str").fillna("").str.title().str.replace(EJE_PATTERN, r"Eje \1", regex=True)
+        streets = street_without_unit(nearby.street.astype("str").fillna("").str.title())
+        street_names = streets.str.replace(EJE_PATTERN, r"Eje \1", regex=True)
         by_distance = nearby.groupby(street_names).distance.min().sort_values()
         names = _distinct_streets(by_distance.index)[:2]
         return " & ".join(names) if names else f"{lat:.5f}, {lon:.5f}"
@@ -164,7 +165,8 @@ def _distinct_streets(names) -> list[str]:
     seen, distinct = set(), []
     for name in names:
         key = normalize_text(name)
-        if name and key not in seen and key not in IGNORED_STREETS:
+        extends_chosen = any(key.startswith(chosen + " ") for chosen in seen)
+        if name and key not in seen and key not in IGNORED_STREETS and not extends_chosen:
             seen.add(key)
             distinct.append(name)
     return distinct

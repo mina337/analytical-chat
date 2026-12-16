@@ -232,8 +232,11 @@ def retail_examples(agent: Agent, prefs: dict) -> list[str]:
 
 
 def use_case_examples(agent: Agent, prefs: dict) -> list[str]:
+    """The use case's demo questions for this region (usecases/<key>.toml), else questions built from templates."""
     region = agent.region
     case = use_cases(region.key)[prefs["use_case"]]
+    if case.examples:
+        return list(case.examples)
     name = case.name.lower()
     lat, lon = region.example_point
     return [

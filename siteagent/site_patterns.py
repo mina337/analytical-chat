@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from .brand_dna import gradient_boosting, logistic, spatial_cross_validation
+from .brand_dna import DATA_SIZE, data_size, gradient_boosting, load_if_fresh, logistic, spatial_cross_validation
 from .store import DataStore
 
 MIN_POSITIVE_CELLS = 15
@@ -99,11 +99,12 @@ class SitePatterns:
 
     def _load_or_train(self, pattern: Pattern) -> dict:
         cache = self.store.models_dir / f"pattern_{pattern.key}.joblib"
-        if cache.exists():
-            return joblib.load(cache)
-        trained = self._train(pattern)
-        cache.parent.mkdir(exist_ok=True)
-        joblib.dump(trained, cache)
+        source = self.store.directory / "sites.parquet"
+        trained = load_if_fresh(cache, source)
+        if trained is None:
+            trained = {**self._train(pattern), DATA_SIZE: data_size(source)}
+            cache.parent.mkdir(exist_ok=True)
+            joblib.dump(trained, cache)
         return trained
 
     def _train(self, pattern: Pattern) -> dict:

@@ -70,6 +70,10 @@ label = "not inside a dense residential neighbourhood (under 4,000 residents/kmÂ
 
 # Mexico City: a dense city with few mapped freeway exits; street flooding, not river floodplains, is the water risk.
 [regions.cdmx]
+examples = [
+    "Top 3 last-mile delivery station sites in Iztapalapa",
+    "What are the criteria for a last-mile delivery station?",
+]
 summary = "Small parcel hub for same/next-day vans: many households within a 20-minute drive at Mexico City speeds, fast access to a freeway exit, low street flooding."
 spacing_km = 3
 not_measured = ["land price and parcel size", "land-use zoning (uso de suelo) and permits", "real drive times and congestion (straight-line distance x 1.3 at 25 km/h is used)", "truck-hour and Hoy No Circula restrictions", "rents and vacancy"]
@@ -136,3 +140,12 @@ label = "not inside the densest neighbourhoods (under 15,000 residents/kmÂ²)"
 feature = "open_space_share"
 max = 0.5
 label = "buildable land: at most half the hexagon parks, reserves, campuses, cemeteries or military land"
+
+# Demo questions under "Try:" in the app, tested to give a full answer in this region.
+[regions.dfw]
+examples = [
+    "Best last-mile delivery station sites in Dallas County",
+    "Top 3 last-mile delivery station sites in Collin",
+    "Explain 32.76751,-96.86238 for a last-mile delivery station",
+    "What are the criteria for a last-mile delivery station?",
+]

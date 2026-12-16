@@ -20,7 +20,7 @@ import pyarrow.parquet as pq
 from sklearn.neighbors import BallTree
 
 from .build import CATEGORIES, FULL_PRECISION, business_layers, census_layers, h3_cells, most_frequent
-from .geo import EARTH_RADIUS_M
+from .geo import EARTH_RADIUS_M, street_without_unit
 from .region import Region
 
 PLACES_FILE = "overture_places.parquet"
@@ -36,6 +36,24 @@ COUNTY_FIPS = {
 MIN_PLACE_CONFIDENCE = 0.7
 CLOSED_STATUSES = ("permanently_closed", "temporarily_closed", "closed")
 DUPLICATE_RADIUS_M = 40.0
+# One store often has several listings (pharmacy, vision centre, garden centre, fuel): same brand within this distance
+# is one store. Two genuine stores of a brand this close are rare (an airport, a mall), so a few may be merged.
+STORE_FOOTPRINT_M = 150.0
+CLOSED_NAME = r"\bCLOSED\b"
+NOT_A_STORE_NAME = r"\bATM\b"
+NOT_A_STORE_CODES = ("atm", "automotive_service", "media_service", "laundry_service", "b2b_service", "corporate_office")
+DEPARTMENT_NAME = r"PHARMACY|VISION|GLASSES|OPTICAL|GARDEN|AUTO CARE|TIRE|PHOTO|BEAUTY|FUEL|BAKERY|DELI|PICKUP|MONEY|CLINIC|PORTRAIT"
+# Large grocery and general-merchandise chains: Overture files them as food-and-beverage or department stores.
+BIG_BOX_BRANDS = ("Walmart", "Target", "Kroger", "Tom Thumb", "Aldi")
+# Overture categories whose words would mislead the word rules below ("food" in a grocery store, "department" in an ER).
+EXACT_CATEGORIES = {
+    "food_and_beverage_store": "food_retail",
+    "food_bank": "other",
+    "emergency_department": "health",
+    "government_department": "office",
+    "department_store": "grocery_big",
+    "shopping": "retail",
+}
 NAME_FILL_RADIUS_M = 3000.0
 OUTSIDE_REGION_M = 1500.0
 MAX_WORKERS_PER_PLACE = 30000
@@ -74,7 +92,7 @@ CATEGORY_RULES = [
     ("cafe", {"coffee", "cafe", "tea_room", "espresso"}),
     ("bar", {"bar", "pub", "brewery", "nightclub", "lounge", "winery", "taproom", "tavern"}),
     ("food", {"restaurant", "food", "pizza", "burger", "bakery", "dessert", "donut", "juice", "sandwich", "diner", "eatery"}),
-    ("grocery_big", {"supermarket", "hypermarket", "warehouse_club", "department", "superstore", "wholesale"}),
+    ("grocery_big", {"supermarket", "hypermarket", "warehouse_club", "superstore", "wholesale"}),
     ("food_retail", {"grocery", "convenience", "liquor", "butcher", "deli", "market", "gas_station", "fuel"}),
     ("hotel", {"hotel", "motel", "inn", "lodging", "resort", "hostel"}),
     ("culture", {"museum", "theater", "theatre", "gallery", "cinema", "performing", "stadium", "arena", "zoo", "aquarium"}),
@@ -192,8 +210,9 @@ def build_businesses(path: Path, all_blocks: pd.DataFrame, jobs: pd.DataFrame, r
     places = places.reset_index(drop=True)
     upper_names = places.name.str.upper()
     places["category"] = places.code.map(category_of)
-    places["brand"] = _brands_of(places.brand_name.str.upper().where(places.brand_name != "", upper_names), places.category)
+    places["brand"] = _brands_of(places.brand_name.str.upper().where(places.brand_name != "", upper_names), places)
     places = _without_duplicates(places)
+    places.loc[places.brand.isin(BIG_BOX_BRANDS), "category"] = "grocery_big"
     upper_names = places.name.str.upper()
     places["coffee"] = (places.category == "cafe") & upper_names.str.contains(COFFEE_NAME, regex=True)
     places["transit"] = places.code.map(transit_of)
@@ -255,10 +274,11 @@ def read_places(path: Path, region: Region) -> pd.DataFrame:
         & (places.code != "")
         & (places.confidence >= MIN_PLACE_CONFIDENCE)
         & ~places.status.isin(CLOSED_STATUSES)
+        & ~places.name.str.upper().str.contains(CLOSED_NAME, regex=True)
         & places.lat.between(*region.lat_range)
         & places.lon.between(*region.lon_range)
     )
-    print(f"places {len(places)} → kept {int(keep.sum())} (named, categorised, open, confidence ≥ {MIN_PLACE_CONFIDENCE})")
+    print(f"places {len(places)} → kept {int(keep.sum())} (named, categorised, open, not closed, confidence ≥ {MIN_PLACE_CONFIDENCE})")
     return places[keep].drop(columns="status").reset_index(drop=True)
 
 
@@ -311,6 +331,8 @@ def read_dbf(data: bytes, fields: list[str]) -> pd.DataFrame:
 def category_of(code: str) -> str:
     if not code:
         return "other"
+    if code in EXACT_CATEGORIES:
+        return EXACT_CATEGORIES[code]
     words = set(code.split("_")) | {code}
     for category, tokens in CATEGORY_RULES:
         if words & tokens or any(token in code for token in tokens if "_" in token):
@@ -376,23 +398,32 @@ def _wkb_point(value: bytes) -> tuple[float, float]:
 
 
 def _street(freeform: pd.Series) -> pd.Series:
-    """Street name without the house number: '6100 W Park Blvd' → 'W Park Blvd'."""
-    return freeform.str.split(",").str[0].str.replace(r"^\s*[\d\-]+[A-Z]?\s+", "", regex=True).str.strip().str.title()
+    """Street name without the house or suite number: '6100 W Park Blvd Ste 200' → 'W Park Blvd'."""
+    street = freeform.str.split(",").str[0].str.replace(r"^\s*[\d\-]+[A-Z]?\s+", "", regex=True).str.strip().str.title()
+    return street_without_unit(street)
 
 
-def _brands_of(upper_names: pd.Series, categories: pd.Series) -> pd.Series:
-    """First matching brand per name; a brand's offices are not stores."""
+def _brands_of(upper_names: pd.Series, places: pd.DataFrame) -> pd.Series:
+    """First matching brand per name. A brand's offices, ATMs and service listings are not stores."""
     brands = pd.Series("", index=upper_names.index)
     for brand, pattern in BRANDS.items():
         brands[(brands == "") & upper_names.str.contains(pattern, regex=True)] = brand
-    brands[categories.eq("office")] = ""
+    not_a_store = (
+        places.category.eq("office")
+        | places.code.isin(NOT_A_STORE_CODES)
+        | places.name.str.upper().str.contains(NOT_A_STORE_NAME, regex=True)
+    )
+    brands[not_a_store] = ""
     return brands
 
 
 def _without_duplicates(places: pd.DataFrame) -> pd.DataFrame:
-    """Overture conflates several sources; the same store can appear twice a few metres apart. Keep the most
-    confident record of each brand (or each exact name) within 40 m."""
-    places = places.sort_values("confidence", ascending=False)
+    """Overture conflates several sources; the same store can appear twice a few metres apart. Keep one record of
+    each exact name within 40 m, and one record of each brand within a store's footprint (150 m), preferring the
+    store itself over its departments ("Walmart Supercenter" over "Walmart Pharmacy"), then the most confident."""
+    department = places.name.str.upper().str.contains(DEPARTMENT_NAME, regex=True) & (places.brand != "")
+    places = places.assign(department=department).sort_values(["department", "confidence"], ascending=[True, False])
+    places = _one_per_brand_footprint(places).drop(columns="department")
     key = places.brand.where(places.brand != "", places.name.str.upper())
     cell = [h3.latlng_to_cell(lat, lon, 11) for lat, lon in zip(places.lat, places.lon)]
     duplicate = pd.DataFrame({"key": key, "cell": cell}, index=places.index).duplicated()
@@ -405,6 +436,19 @@ def _without_duplicates(places: pd.DataFrame) -> pd.DataFrame:
         if keep[i]:
             keep[[j for j in near if j > i and keys[j] == keys[i]]] = False
     return places[keep].sort_index().reset_index(drop=True)
+
+
+def _one_per_brand_footprint(places: pd.DataFrame) -> pd.DataFrame:
+    """Drops a branded record when an earlier record (in the given order) of the same brand lies within 150 m."""
+    branded = places[places.brand != ""]
+    tree = BallTree(np.radians(branded[["lat", "lon"]].to_numpy()), metric="haversine")
+    neighbours = tree.query_radius(np.radians(branded[["lat", "lon"]].to_numpy()), r=STORE_FOOTPRINT_M / EARTH_RADIUS_M)
+    brands = branded.brand.to_numpy()
+    keep = np.ones(len(branded), dtype=bool)
+    for i, near in enumerate(neighbours):
+        if keep[i]:
+            keep[[j for j in near if j > i and brands[j] == brands[i]]] = False
+    return places.drop(index=branded.index[~keep])
 
 
 def _allocated_workers(places: pd.DataFrame, jobs: pd.DataFrame, all_blocks: pd.DataFrame) -> pd.Series:

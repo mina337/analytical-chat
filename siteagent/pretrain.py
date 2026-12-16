@@ -1,5 +1,8 @@
 """Trains and caches Brand-DNA models for every brand with enough stores, and the learned use-case patterns where the
-region has a site grid: python -m siteagent.pretrain [--region dfw]"""
+region has a site grid: python -m siteagent.pretrain [--region dfw]
+
+A cached model is reused only while its store is unchanged (same data-file size), so rebuilding a store retrains its
+models and an interrupted run resumes where it stopped."""
 
 from __future__ import annotations
 

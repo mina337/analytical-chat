@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import h3
 import joblib
@@ -17,6 +18,7 @@ from .features import FEATURE_LABELS, CatchmentIndex
 from .store import DataStore
 
 MIN_STORES = 15
+DATA_SIZE = "data_size"
 
 
 class BrandDNA:
@@ -58,11 +60,12 @@ class BrandDNA:
 
     def _load_or_train(self, brand: str, radius: float) -> dict:
         cache = self.store.models_dir / f"{re.sub(r'[^A-Za-z0-9]+', '_', brand)}_{int(radius)}.joblib"
-        if cache.exists():
-            return joblib.load(cache)
-        trained = self._train(brand, radius)
-        cache.parent.mkdir(exist_ok=True)
-        joblib.dump(trained, cache)
+        source = self.store.directory / "businesses.parquet"
+        trained = load_if_fresh(cache, source)
+        if trained is None:
+            trained = {**self._train(brand, radius), DATA_SIZE: data_size(source)}
+            cache.parent.mkdir(exist_ok=True)
+            joblib.dump(trained, cache)
         return trained
 
     def _train(self, brand: str, radius: float) -> dict:
@@ -109,6 +112,19 @@ class BrandDNA:
         region = self.store.region
         urban = (grid.units >= region.min_cell_units) | (grid["pop"] >= region.min_cell_residents)
         return grid[urban].reset_index(drop=True)
+
+
+def load_if_fresh(cache: Path, source: Path) -> dict | None:
+    """A cached model, unless its data has been rebuilt since it was trained (the data file's size changed).
+    Size, not modification time, because copying a store (a deploy, a git checkout) resets times."""
+    if not cache.exists():
+        return None
+    trained = joblib.load(cache)
+    return trained if trained.get(DATA_SIZE, data_size(source)) == data_size(source) else None
+
+
+def data_size(path: Path) -> int:
+    return path.stat().st_size if path.exists() else 0
 
 
 def spatial_cross_validation(features: pd.DataFrame, labels: np.ndarray, groups: np.ndarray):
